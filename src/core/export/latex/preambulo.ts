@@ -56,6 +56,10 @@ const pacotes = (fonte: FonteTrabalho) => String.raw`\usepackage[utf8]{inputenc}
 ${FONTE_DO_TEXTO[fonte]}
 % Recuo também no primeiro parágrafo de cada seção, como o .docx.
 \usepackage{indentfirst}
+% Um espaço só depois de ponto, como o .docx: sem isto o TeX alarga o
+% espaço depois de "p.", "et al." e "fim." como se fosse fim de frase
+% ("p.  46"). O babel com a opção brazil não liga o frenchspacing.
+\frenchspacing
 \usepackage{graphicx}
 % Tabela IBGE com cabeçalho repetido na página seguinte: longtable, não
 % \IBGEtab, que não funciona com ela (manual §6.5). multirow: célula
