@@ -25,6 +25,7 @@ import {
 import {
   acrescimosLidos,
   lerAtributos,
+  aparar,
   lerInline,
   lerInlineDeCelula,
   paginaDaCitacao,
@@ -278,6 +279,24 @@ export function lerItens(
     // chaves.
     const ate = fimDoParagrafo(t, i, fim);
     const content = lerInline(ctx, i, ate);
+    // "Fonte: …" como parágrafo logo depois da tabela ou da figura, fora do
+    // ambiente (`\textbf{Fonte: Dados da pesquisa.}`): é a fonte dela, se ela
+    // ainda não tem uma (8.3.2). Antes, ficava um parágrafo do corpo, com o
+    // negrito e o recuo do texto. Só no `.tex` de fora: o do AURA escreve a
+    // fonte dentro do ambiente.
+    const anterior = itens.at(-1);
+    if (
+      modo === "externo" &&
+      anterior?.tipo === "bloco" &&
+      (anterior.bloco.type === "tabela" || anterior.bloco.type === "figura") &&
+      !anterior.bloco.fonte &&
+      /^Fonte\s*:/i.test(textoDosNos(content))
+    ) {
+      anterior.bloco.fonte = fonteDoTexto(textoDosNos(content));
+      avisar(i, 'Parágrafo "Fonte: …" logo depois da tabela ou figura: foi para a fonte dela.');
+      i = ate;
+      continue;
+    }
     if (content.length > 0)
       itens.push({ tipo: "bloco", bloco: { type: "paragraph", content }, pos: i, fim: ate });
     i = ate;
@@ -459,6 +478,7 @@ function lerAmbienteDentro(
     };
   }
   if (nome === "auracitacaolonga") return blocos([citacaoLonga(ctx, pos, dentro)]);
+  if (ALGORITMOS.has(nome)) return blocos(algoritmo(ctx, nome, pos, dentro));
   if (FIGURAS.has(nome)) return blocos(figura(ctx, pos, dentro));
   if (TABELAS.has(nome)) return blocos(tabelaFlutuante(ctx, pos, dentro));
   if (nome === "longtable") return tabelaLonga(ctx, pos, dentro, depois);
@@ -652,16 +672,23 @@ function lista(ctx: ContextoInline, tipo: string, dentro: Faixa, nivel: number):
     };
     // Listas de dentro, no nível deste item. A busca fica no trecho do item:
     // procurar até o fim do arquivo, a cada item, seria quadrático.
+    // O algoritmo dentro do item (8.3.2) sai em parágrafos próprios, como a
+    // lista de dentro, e não no meio do texto do item.
     const trecho = t.slice(item.inicio, item.fim);
-    for (const achado of trecho.matchAll(/\\begin\{(itemize|enumerate|description)\}/g)) {
+    for (const achado of trecho.matchAll(
+      /\\begin\{(itemize|enumerate|description|algorithm\*?|algorithmic)\}/g,
+    )) {
       const abre = item.inicio + achado.index;
       // Dentro de uma lista de dentro já lida.
       if (abre < inicio) continue;
       const fecha = fimDoAmbiente(t, abre, item.fim);
       if (fecha < 0) break;
       fecharTrecho(abre);
+      const faixa = { inicio: abre + achado[0].length, fim: fecha };
       paragrafos.push(
-        ...lista(ctx, achado[1], { inicio: abre + achado[0].length, fim: fecha }, nivel + 1),
+        ...(LISTAS.has(achado[1])
+          ? lista(ctx, achado[1], faixa, nivel + 1)
+          : algoritmo(ctx, achado[1], abre, faixa)),
       );
       inicio = fecha + `\\end{${achado[1]}}`.length;
     }
@@ -680,6 +707,272 @@ function comRotulo(rotulo: string, content: NoInline[], negrito: boolean): NoInl
     return [{ type: "text", text: `${rotulo} ${primeiro.text}` }, ...resto];
   }
   return [{ type: "text", text: `${rotulo} ` }, ...content];
+}
+
+// --- Algoritmo (passo 8.3.2) -------------------------------------------------
+
+// O AURA não tem nó de algoritmo. O pseudocódigo do `algorithm` e do
+// `algorithmic` (pacotes algorithmicx/algpseudocode e algorithmic, os mais
+// usados) entra como parágrafos, um por linha, com as palavras que o PDF
+// imprime ("if … then", "end for"), e um aviso. O recuo dos blocos se perde:
+// o parágrafo do AURA não tem recuo próprio. Antes, o ambiente entrava como
+// texto cru, `\State` e tudo.
+export const ALGORITMOS = new Set(["algorithm", "algorithm*", "algorithmic"]);
+
+interface LinhaDeAlgoritmo {
+  antes: string;
+  depois?: string;
+  // 1: `\If{cond}`. 2: `\Function{Nome}{args}`, que sai "Nome(args)".
+  argumentos?: 1 | 2;
+}
+
+const LINHA = (antes: string, depois?: string, argumentos?: 1 | 2): LinhaDeAlgoritmo => ({
+  antes,
+  depois,
+  argumentos,
+});
+
+// Os comandos que começam uma linha. Os em caixa alta são do `algorithmic`
+// antigo; os outros, do `algpseudocode`.
+const LINHAS_DE_ALGORITMO: Record<string, LinhaDeAlgoritmo> = {
+  State: LINHA(""),
+  Statex: LINHA(""),
+  STATE: LINHA(""),
+  Require: LINHA("Require:"),
+  REQUIRE: LINHA("Require:"),
+  Ensure: LINHA("Ensure:"),
+  ENSURE: LINHA("Ensure:"),
+  If: LINHA("if", "then", 1),
+  IF: LINHA("if", "then", 1),
+  ElsIf: LINHA("else if", "then", 1),
+  ELSIF: LINHA("else if", "then", 1),
+  Else: LINHA("else"),
+  ELSE: LINHA("else"),
+  EndIf: LINHA("end if"),
+  ENDIF: LINHA("end if"),
+  For: LINHA("for", "do", 1),
+  FOR: LINHA("for", "do", 1),
+  ForAll: LINHA("for all", "do", 1),
+  FORALL: LINHA("for all", "do", 1),
+  EndFor: LINHA("end for"),
+  ENDFOR: LINHA("end for"),
+  While: LINHA("while", "do", 1),
+  WHILE: LINHA("while", "do", 1),
+  EndWhile: LINHA("end while"),
+  ENDWHILE: LINHA("end while"),
+  Repeat: LINHA("repeat"),
+  REPEAT: LINHA("repeat"),
+  Until: LINHA("until", undefined, 1),
+  UNTIL: LINHA("until", undefined, 1),
+  Loop: LINHA("loop"),
+  LOOP: LINHA("loop"),
+  EndLoop: LINHA("end loop"),
+  ENDLOOP: LINHA("end loop"),
+  Function: LINHA("function", undefined, 2),
+  EndFunction: LINHA("end function"),
+  Procedure: LINHA("procedure", undefined, 2),
+  EndProcedure: LINHA("end procedure"),
+  RETURN: LINHA("return"),
+};
+
+const textoSimples = (text: string): NoInline => ({ type: "text", text });
+
+// Junta pedaços já lidos com um espaço entre eles e apara como o `lerInline`.
+function juntarComEspaco(pedacos: readonly NoInline[][]): NoInline[] {
+  const nos: NoInline[] = [];
+  for (const pedaco of pedacos.filter((p) => p.length > 0)) {
+    if (nos.length > 0) nos.push(textoSimples(" "));
+    nos.push(...pedaco);
+  }
+  return aparar(nos);
+}
+
+// O resto da linha: o inline comum, mais `\Return`, `\Comment{…}` e
+// `\Call{Nome}{args}`, que o inline não conhece.
+function inlineDoAlgoritmo(ctx: ContextoInline, inicio: number, fim: number): NoInline[] {
+  const t = ctx.fonte.texto;
+  const pedacos: NoInline[][] = [];
+  let trecho = inicio;
+  const fechar = (ate: number) => {
+    if (ate > trecho) pedacos.push(lerInline(ctx, trecho, ate));
+  };
+  let i = inicio;
+  while (i < fim) {
+    const c = t[i];
+    if (c === "{") {
+      i = lerGrupo(t, i, fim)?.depois ?? i + 1;
+      continue;
+    }
+    if (c === "$") {
+      const fecha = t.indexOf("$", i + 1);
+      i = fecha >= 0 && fecha < fim ? fecha + 1 : fim;
+      continue;
+    }
+    if (c !== "\\") {
+      i++;
+      continue;
+    }
+    const { nome, depois } = lerNomeDeComando(t, i);
+    if (nome === "Return" || nome === "RETURN") {
+      fechar(i);
+      pedacos.push([textoSimples("return")]);
+      trecho = i = depois;
+      continue;
+    }
+    if (nome === "Comment" || nome === "COMMENT") {
+      const grupo = lerGrupo(t, depois, fim);
+      if (grupo) {
+        fechar(i);
+        pedacos.push([
+          textoSimples("▷"),
+          textoSimples(" "),
+          ...lerInline(ctx, grupo.inicio, grupo.fim),
+        ]);
+        trecho = i = grupo.depois;
+        continue;
+      }
+    }
+    if (nome === "Call") {
+      const funcao = lerGrupo(t, depois, fim);
+      const argumentos = funcao && lerGrupo(t, funcao.depois, fim);
+      if (funcao && argumentos) {
+        fechar(i);
+        pedacos.push([
+          ...lerInline(ctx, funcao.inicio, funcao.fim),
+          textoSimples("("),
+          ...lerInline(ctx, argumentos.inicio, argumentos.fim),
+          textoSimples(")"),
+        ]);
+        trecho = i = argumentos.depois;
+        continue;
+      }
+    }
+    i = depois;
+  }
+  fechar(fim);
+  return juntarComEspaco(pedacos);
+}
+
+// As linhas de um `algorithmic`: cada comando de `LINHAS_DE_ALGORITMO` fora de
+// chaves começa uma. O opcional do começo (`[1]`, a numeração) não é texto.
+function linhasDoAlgoritmo(ctx: ContextoInline, dentro: Faixa): NoParagrafo[] {
+  const t = ctx.fonte.texto;
+  const inicio = semOpcionalNoComeco(t, dentro).inicio;
+  const comecos: { pos: number; linha: LinhaDeAlgoritmo; depois: number }[] = [];
+  let i = inicio;
+  while (i < dentro.fim) {
+    const c = t[i];
+    if (c === "{") {
+      i = lerGrupo(t, i, dentro.fim)?.depois ?? i + 1;
+      continue;
+    }
+    if (c === "$") {
+      const fecha = t.indexOf("$", i + 1);
+      i = fecha >= 0 && fecha < dentro.fim ? fecha + 1 : dentro.fim;
+      continue;
+    }
+    if (c !== "\\") {
+      i++;
+      continue;
+    }
+    const { nome, depois } = lerNomeDeComando(t, i);
+    if (Object.hasOwn(LINHAS_DE_ALGORITMO, nome)) {
+      comecos.push({ pos: i, linha: LINHAS_DE_ALGORITMO[nome], depois });
+    }
+    i = depois;
+  }
+
+  const paragrafos: NoParagrafo[] = [];
+  // Texto antes do primeiro comando (raro): uma linha sem palavra.
+  const primeiro = comecos[0]?.pos ?? dentro.fim;
+  const antesDeTudo = lerInline(ctx, inicio, primeiro);
+  if (antesDeTudo.length > 0) paragrafos.push({ type: "paragraph", content: antesDeTudo });
+
+  for (const [indice, { linha, depois }] of comecos.entries()) {
+    const fimDaLinha = comecos[indice + 1]?.pos ?? dentro.fim;
+    let resto = depois;
+    let argumento: NoInline[] = [];
+    if (linha.argumentos) {
+      const primeiroGrupo = lerGrupo(t, resto, fimDaLinha);
+      const segundoGrupo =
+        linha.argumentos === 2 && primeiroGrupo
+          ? lerGrupo(t, primeiroGrupo.depois, fimDaLinha)
+          : null;
+      if (primeiroGrupo && segundoGrupo) {
+        argumento = [
+          ...inlineDoAlgoritmo(ctx, primeiroGrupo.inicio, primeiroGrupo.fim),
+          textoSimples("("),
+          ...inlineDoAlgoritmo(ctx, segundoGrupo.inicio, segundoGrupo.fim),
+          textoSimples(")"),
+        ];
+        resto = segundoGrupo.depois;
+      } else if (primeiroGrupo) {
+        argumento = inlineDoAlgoritmo(ctx, primeiroGrupo.inicio, primeiroGrupo.fim);
+        resto = primeiroGrupo.depois;
+      }
+    }
+    const content = juntarComEspaco([
+      linha.antes ? [textoSimples(linha.antes)] : [],
+      argumento,
+      linha.depois ? [textoSimples(linha.depois)] : [],
+      inlineDoAlgoritmo(ctx, resto, fimDaLinha),
+    ]);
+    if (content.length > 0) paragrafos.push({ type: "paragraph", content });
+  }
+  return paragrafos;
+}
+
+const AVISO_DE_ALGORITMO =
+  "Algoritmo não tem equivalente no AURA: entrou como parágrafos, um por linha, sem o recuo dos blocos. Confira o texto; se quiser o algoritmo como ilustração, refaça-o como figura.";
+
+// `algorithm` (o flutuante: legenda e o `algorithmic` dentro) ou um
+// `algorithmic` solto. A legenda vira o primeiro parágrafo, em negrito.
+function algoritmo(ctx: ContextoInline, nome: string, pos: number, dentro: Faixa): NoParagrafo[] {
+  const t = ctx.fonte.texto;
+  ctx.avisos.push({ ...ctx.fonte.posicao(pos), mensagem: AVISO_DE_ALGORITMO });
+  if (nome === "algorithmic") return linhasDoAlgoritmo(ctx, dentro);
+
+  const paragrafos: NoParagrafo[] = [];
+  let legenda: NoParagrafo | null = null;
+  let achouAlgorithmic = false;
+  let i = semOpcionalNoComeco(t, dentro).inicio;
+  while ((i = pularEspacos(t, i, dentro.fim)) < dentro.fim) {
+    if (t[i] !== "\\") {
+      i++;
+      continue;
+    }
+    const { nome: comando, depois } = lerNomeDeComando(t, i);
+    if (comando === "caption") {
+      const opcional = lerOpcional(t, depois, dentro.fim);
+      const grupo = lerGrupo(t, opcional?.depois ?? depois, dentro.fim);
+      if (grupo) {
+        const texto = textoPlano(ctx, grupo.inicio, grupo.fim, "a legenda do algoritmo");
+        if (texto) {
+          legenda = {
+            type: "paragraph",
+            content: [{ type: "text", text: texto, marks: [{ type: "negrito" }] }],
+          };
+        }
+        i = grupo.depois;
+        continue;
+      }
+    }
+    if (comando === "begin") {
+      const grupo = lerGrupo(t, depois, dentro.fim);
+      const fecha = fimDoAmbiente(t, i, dentro.fim);
+      if (grupo && fecha >= 0 && t.slice(grupo.inicio, grupo.fim) === "algorithmic") {
+        paragrafos.push(...linhasDoAlgoritmo(ctx, { inicio: grupo.depois, fim: fecha }));
+        achouAlgorithmic = true;
+        i = fecha + "\\end{algorithmic}".length;
+        continue;
+      }
+    }
+    i = depois;
+  }
+  // Sem `algorithmic` (o `algorithm2e`, por exemplo, escreve direto no
+  // `algorithm`): o corpo volta como texto, como antes, para nada se perder.
+  if (!achouAlgorithmic) paragrafos.push(paragrafoLiteral(t.slice(dentro.inicio, dentro.fim)));
+  return legenda ? [legenda, ...paragrafos] : paragrafos;
 }
 
 // --- Figura e tabela ---------------------------------------------------------
@@ -830,6 +1123,22 @@ function legendaOuFonte(
 ): number | null {
   const t = ctx.fonte.texto;
   if (nome !== "caption" && !COMANDOS_DE_FONTE.has(nome)) return null;
+  // `\caption*{Fonte: …}`: legenda sem número, o jeito do pacote `caption`
+  // de pôr a fonte embaixo da figura e da tabela (8.3.2). Antes, a estrela
+  // fazia o comando inteiro, `\caption*` e tudo, entrar como texto da fonte.
+  if (nome === "caption" && t[depois] === "*") {
+    const grupo = lerGrupo(t, depois + 1, fim);
+    if (!grupo) return null;
+    if (pareceFonte(t, grupo) && !lida.fonte) {
+      lida.fonte = fonteDoTexto(textoPlano(ctx, grupo.inicio, grupo.fim, "a fonte"));
+      return grupo.depois;
+    }
+    if (!lida.legenda) {
+      lida.legenda = textoPlano(ctx, grupo.inicio, grupo.fim, "a legenda");
+      return grupo.depois;
+    }
+    return null;
+  }
   const opcional = nome === "caption" ? lerOpcional(t, depois, fim) : null;
   const grupo = lerGrupo(t, opcional?.depois ?? depois, fim);
   if (!grupo) return null;
@@ -852,6 +1161,10 @@ function figura(ctx: ContextoInline, pos: number, dentro: Faixa): BlocoLido[] {
   const lida: FiguraLida = { type: "figura", legenda: "", fonte: "", imagem: null };
   dentro = semOpcionalNoComeco(t, dentro);
   let imagens = 0;
+  // Pseudocódigo dentro da figura (o modo que manuais de TCC ensinam, por
+  // ser ilustração): a figura fica com legenda e fonte, sem imagem, e as
+  // linhas vêm logo depois dela (8.3.2).
+  const doAlgoritmo: NoParagrafo[] = [];
   const sobras = comandosDoAmbiente(
     ctx,
     pos,
@@ -860,6 +1173,17 @@ function figura(ctx: ContextoInline, pos: number, dentro: Faixa): BlocoLido[] {
     (nome, inicio, depois) => {
       const legenda = legendaOuFonte(ctx, nome, depois, dentro.fim, lida);
       if (legenda !== null) return legenda;
+      if (nome === "begin") {
+        const grupo = lerGrupo(t, depois, dentro.fim);
+        const fecha = fimDoAmbiente(t, inicio, dentro.fim);
+        if (grupo && fecha >= 0 && ALGORITMOS.has(t.slice(grupo.inicio, grupo.fim))) {
+          const ambiente = t.slice(grupo.inicio, grupo.fim);
+          doAlgoritmo.push(
+            ...algoritmo(ctx, ambiente, inicio, { inicio: grupo.depois, fim: fecha }),
+          );
+          return fecha + `\\end{${ambiente}}`.length;
+        }
+      }
       if (nome === "includegraphics") {
         const estrela = t[depois] === "*" ? 1 : 0;
         const opcional = lerOpcional(t, depois + estrela, dentro.fim);
@@ -885,7 +1209,7 @@ function figura(ctx: ContextoInline, pos: number, dentro: Faixa): BlocoLido[] {
     },
     guardarFonte(lida),
   );
-  return [lida, ...sobras];
+  return [lida, ...doAlgoritmo, ...sobras];
 }
 
 // `table`: legenda, fonte e a grade (`tabular`, `tabularx`, `longtable`)

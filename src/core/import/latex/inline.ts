@@ -1061,7 +1061,7 @@ function paraNos(tokens: readonly Token[]): NoInline[] {
 
 // Tira o espaço do começo e do fim do bloco, e os nós que ficarem vazios.
 // Dentro do bloco, espaço repetido (de um comando que sumiu) vira um só.
-function aparar(nos: NoInline[]): NoInline[] {
+export function aparar(nos: NoInline[]): NoInline[] {
   for (const [indice, no] of nos.entries()) {
     if (no.type !== "text") continue;
     no.text = no.text.replace(/ {2,}/g, " ");
