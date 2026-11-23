@@ -58,6 +58,13 @@ import { runsDeTrechos } from "./trechos";
 // o traço do rodapé "somente em cada página que contenha a última linha".
 // As duas coisas dependem de como o Word pagina, e só valem conferidas nele.
 //
+// **O traço de baixo vai também nas células da última linha** (passo 8.8.1).
+// Toda célula do corpo declara `bottom="none"`, e pelo ECMA-376 a borda da
+// célula prevalece sobre a da tabela: o LibreOffice segue isso e apagava o
+// fio de fechamento, enquanto o Word fica com o traço mais forte e o
+// mostrava. Na última linha, a célula repete o traço. O §8.3 d) continua
+// valendo: a última linha só existe na última página da tabela.
+//
 // **Limitação registrada:** "continua", "continuação" e "conclusão" no alto
 // de cada página (§8.3 b) dependem de onde o Word quebra a página, e isso não
 // se sabe na hora de exportar. Não saem.
@@ -211,8 +218,9 @@ export function tabelaDocx(no: NoTabela, references: readonly Referencia[]): Tab
   const larguraDe = (mescla: Mescla) =>
     larguras.slice(mescla.coluna, mescla.coluna + mescla.colunas).reduce((a, b) => a + b, 0);
 
+  const ultima = no.linhas.length - 1;
   const rows = no.linhas.map((linha, indice) => {
-    const bordas = { top: indice === 0, bottom: indice === cabecalho - 1 };
+    const bordas = { top: indice === 0, bottom: indice === cabecalho - 1 || indice === ultima };
     const celulas: TableCell[] = [];
     linha.celulas.forEach((celula, coluna) => {
       const mescla = mesclaEm(mesclas, indice, coluna);
@@ -223,12 +231,15 @@ export function tabelaDocx(no: NoTabela, references: readonly Referencia[]): Tab
       // Só a primeira coluna da mescla escreve algo em cada linha dela.
       if (coluna !== mescla.coluna) return;
       if (indice === mescla.linha) {
-        const fimDoCabecalho = mescla.linha + mescla.linhas - 1 === cabecalho - 1;
+        // Como no fim do cabeçalho, a âncora de uma mescla que desce até a
+        // última linha também leva o traço de baixo (ver o teste de 8.5.4).
+        const fimDaMescla = mescla.linha + mescla.linhas - 1;
+        const fimDoCabecalho = fimDaMescla === cabecalho - 1;
         celulas.push(
           celulaDocx(
             celula,
             larguraDe(mescla),
-            { top: bordas.top, bottom: bordas.bottom || fimDoCabecalho },
+            { top: bordas.top, bottom: bordas.bottom || fimDoCabecalho || fimDaMescla === ultima },
             // A primeira do cabeçalho, ou a primeira de todas sem cabeçalho.
             indice === 0,
             references,

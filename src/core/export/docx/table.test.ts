@@ -142,16 +142,35 @@ describe("grade da tabela no .docx (passo 6.1.3)", () => {
 
   // O segundo traço do §4.3.1, e o do topo repetido na célula para o Word o
   // levar junto quando repete o cabeçalho na página seguinte (§8.3 a).
-  it("o cabeçalho tem traço em cima e embaixo; o corpo, nenhum", async () => {
-    const [cabecalho, ...corpo] = linhasXml(tabelas((await pacote(TRES_POR_TRES)).documento)[0]);
+  it("o cabeçalho tem traço em cima e embaixo; o corpo, só o de fechamento", async () => {
+    const [cabecalho, meio, ultima] = linhasXml(
+      tabelas((await pacote(TRES_POR_TRES)).documento)[0],
+    );
 
     for (const tc of celulasXml(cabecalho)) {
       expect(borda(bordasDaCelula(tc), "top")).toBe("single");
       expect(borda(bordasDaCelula(tc), "bottom")).toBe("single");
     }
-    for (const tc of corpo.flatMap(celulasXml)) {
+    for (const tc of celulasXml(meio)) {
       expect(borda(bordasDaCelula(tc), "top")).toBe("none");
       expect(borda(bordasDaCelula(tc), "bottom")).toBe("none");
+    }
+    for (const tc of celulasXml(ultima)) {
+      expect(borda(bordasDaCelula(tc), "top")).toBe("none");
+      expect(borda(bordasDaCelula(tc), "bottom")).toBe("single");
+    }
+  });
+
+  // Passo 8.8.1. IBGE §4.3.1, o terceiro traço ("para separar o rodapé"). A
+  // borda `none` da célula prevalece sobre a da tabela (ECMA-376), e o
+  // LibreOffice apagava o fio; o Word o mostrava. A última linha o repete.
+  it("o traço de fechamento está na tabela e nas células da última linha", async () => {
+    const tbl = tabelas((await pacote(TRES_POR_TRES)).documento)[0];
+    const trs = linhasXml(tbl);
+
+    expect(borda(bordasDaTabela(tbl), "bottom")).toBe("single");
+    for (const tc of celulasXml(trs[trs.length - 1])) {
+      expect(borda(bordasDaCelula(tc), "bottom")).toBe("single");
     }
   });
 
@@ -195,8 +214,9 @@ describe("grade da tabela no .docx (passo 6.1.3)", () => {
       expect(borda(bordasDaCelula(tc), "top")).toBe("single");
       expect(borda(bordasDaCelula(tc), "bottom")).toBe("none");
     }
+    // A segunda é a última: leva o traço de fechamento (8.8.1).
     for (const tc of celulasXml(segunda)) {
-      expect(borda(bordasDaCelula(tc), "bottom")).toBe("none");
+      expect(borda(bordasDaCelula(tc), "bottom")).toBe("single");
     }
   });
 
@@ -414,6 +434,19 @@ describe("células mescladas no .docx (passo 8.5.4)", () => {
     // O "Ano" ocupa só a linha de cima: o traço dele é o das células de baixo.
     expect(borda(bordasDaCelula(topo[1]), "bottom")).toBe("none");
     expect(borda(bordasDaCelula(segunda[1]), "bottom")).toBe("single");
+  });
+
+  it("a mescla que desce até a última linha leva o traço de fechamento na âncora e na continuação", async () => {
+    const trs = linhasXml(tabelas((await pacote(MESCLADA)).documento)[0]);
+    // "Sul" ocupa as linhas 2 e 3, a última. Mesmo critério do cabeçalho:
+    // as duas células da mescla recebem o traço (8.8.1).
+    const [, , terceira, quarta] = trs.map(celulasXml);
+    expect(borda(bordasDaCelula(terceira[0]), "bottom")).toBe("single");
+    expect(borda(bordasDaCelula(quarta[0]), "bottom")).toBe("single");
+    // As outras células da linha 2 não são da última linha.
+    expect(borda(bordasDaCelula(terceira[1]), "bottom")).toBe("none");
+    expect(borda(bordasDaCelula(terceira[2]), "bottom")).toBe("none");
+    for (const tc of quarta) expect(borda(bordasDaCelula(tc), "bottom")).toBe("single");
   });
 
   it("tabela sem mescla continua sem gridSpan nem vMerge", async () => {
