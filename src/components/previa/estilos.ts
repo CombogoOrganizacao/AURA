@@ -131,9 +131,15 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
 }
 .pv-legenda { break-after: avoid; padding-bottom: 6pt; }
 .pv-fonte { padding-bottom: 12pt; }
+/* Na figura, os 6 pt entre a legenda e o desenho são da imagem e da moldura,
+   antes e depois, em espaço simples, como no .docx (media.ts e a moldura de
+   fromDocumento.ts); a legenda da figura não tem espaço depois, só a da
+   tabela (legenda.ts). Com os dois, a prévia somava 12 pt e a entrelinha de
+   1,5 na moldura, e ficava atrás do Word a cada figura (8.6.1, 23/11/2026). */
+.pv-figura .pv-legenda { padding-bottom: 0; }
 .pv-imagem {
   display: block;
-  margin: 0 auto;
+  margin: 6pt auto;
   max-width: 100%;
   max-height: 18cm;
 }
@@ -142,6 +148,7 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
   font-style: italic;
   text-align: center;
   padding: 6pt 0;
+  line-height: var(--pv-entrelinha-1);
 }
 
 .pv-tabela {
@@ -171,6 +178,15 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
   line-height: var(--pv-entrelinha-15);
   break-inside: avoid;
 }
+
+/* A fórmula no tamanho do texto, como o Word desenha a equação do .docx
+   (12 pt), e a de bloco sem margem própria: o espaço dela é o do .pv-formula,
+   6 pt antes e depois, como em export/docx/formula.ts. O CSS do KaTeX aumenta
+   a letra para 1,21 em e dá 1 em de margem ao modo de exibição; com isso, a
+   prévia ganhava linhas em todo trecho com fórmula e, num trabalho real,
+   ficava uma folha à frente do Word (passo 8.6.1, comparação de 23/11/2026). */
+.pv-formula .katex, .pv-formula-inline .katex { font-size: 1em; }
+.pv-formula .katex-display { margin: 0; }
 
 .pv-referencia {
   margin: 0 0 12pt;
