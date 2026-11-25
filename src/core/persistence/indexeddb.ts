@@ -91,7 +91,12 @@ export async function criarAdaptadorIndexedDB(
         documento,
         atualizadoEm: new Date(),
       };
-      await promisificar(loja(LOJA_DOCUMENTOS, "readwrite").put(registro));
+      const destino = loja(LOJA_DOCUMENTOS, "readwrite");
+      const gravacao = promisificar(destino.put(registro));
+      // Sem esperar o navegador notar que não vem mais nada: ao sair da página,
+      // ele derruba a transação ainda aberta, e a última edição com ela.
+      destino.transaction.commit();
+      await gravacao;
     },
 
     async carregarDocumento(id) {

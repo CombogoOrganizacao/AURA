@@ -52,4 +52,29 @@ describe("debounce", () => {
 
     expect(fn).not.toHaveBeenCalled();
   });
+
+  it("descarregar executa já a pendente, uma vez, com os últimos argumentos", () => {
+    const fn = vi.fn();
+    const chamar = debounce(fn, 4000);
+    chamar("a");
+    chamar("b");
+
+    chamar.descarregar();
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledWith("b");
+
+    vi.advanceTimersByTime(10_000);
+    chamar.descarregar();
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("descarregar sem pendente, ou depois de cancelar, não faz nada", () => {
+    const fn = vi.fn();
+    const chamar = debounce(fn, 4000);
+    chamar.descarregar();
+    chamar("a");
+    chamar.cancelar();
+    chamar.descarregar();
+    expect(fn).not.toHaveBeenCalled();
+  });
 });

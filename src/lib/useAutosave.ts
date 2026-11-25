@@ -87,10 +87,23 @@ export function useAutosave<T>(
     }, atrasoMs);
     debounceRef.current = executarComDebounce;
 
+    // Sair antes do atraso grava na hora (passo 9.6). Até ali a escrita que
+    // esperava era descartada, e quem saísse do editor em até 4 s perdia a
+    // última edição. `beforeunload`, e não `pagehide`: neste, o navegador derruba
+    // a transação do IndexedDB antes de ela terminar (medido no Chromium).
+    // `visibilitychange` cobre o celular, onde trocar de app pode encerrar a
+    // página sem nenhum dos dois.
+    const descarregar = () => executarComDebounce.descarregar();
+    const aoEsconder = () => {
+      if (document.visibilityState === "hidden") descarregar();
+    };
+    window.addEventListener("beforeunload", descarregar);
+    document.addEventListener("visibilitychange", aoEsconder);
+
     return () => {
-      // Desmontou (ou o atraso mudou) com uma escrita pendente: cancela —
-      // não é papel de um componente fora da tela disparar uma escrita atrasada.
-      executarComDebounce.cancelar();
+      window.removeEventListener("beforeunload", descarregar);
+      document.removeEventListener("visibilitychange", aoEsconder);
+      descarregar();
       debounceRef.current = null;
     };
   }, [atrasoMs, concluir, gravarEmOrdem]);
