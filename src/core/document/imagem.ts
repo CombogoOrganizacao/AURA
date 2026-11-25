@@ -23,14 +23,18 @@ export interface DadosImagem {
 export const TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024;
 
 // **Redução das imagens grandes (passo 9.3.1), feita para poder ser desfeita.**
-// Lado maior, em pixels, ao guardar. A largura útil da folha é 16 cm, e 16 cm a
-// 300 dpi são 1.890 pixels: no papel não se vê diferença. Existe por causa do
-// espaço gratuito na nuvem, 1 GiB somando todos os alunos.
+// Em pixels, ao guardar. No `.docx` a figura ocupa no máximo 16 cm de largura e
+// 18 cm de altura (`media.ts`), e isto dá 300 dpi nos dois casos, a foto deitada
+// e a em pé: no papel não se vê diferença. Existe por causa do espaço gratuito na
+// nuvem, 1 GiB somando todos os alunos.
 //
 // Para voltar ao tamanho original, `null`: as imagens novas entram como vieram,
 // e nada mais muda. As já reduzidas não recuperam o detalhe. O que resolver
 // antes está em docs/to-do-nuvem.md, "Redução de imagens".
-export const LADO_MAXIMO_IMAGEM: number | null = 1900;
+export const LIMITE_IMAGEM: { largura: number; altura: number } | null = {
+  largura: 1900,
+  altura: 2130,
+};
 
 // Até este tamanho a imagem já é leve, e não é tocada: um gráfico de muitos
 // pixels e poucas cores ocupa pouco, e reduzido perderia nitidez por nada.
@@ -41,11 +45,11 @@ export const TAMANHO_LEVE_IMAGEM = 300 * 1024;
 export function tamanhoAoGuardar(
   imagem: Pick<DadosImagem, "largura" | "altura">,
   bytes: number,
-  ladoMaximo: number | null = LADO_MAXIMO_IMAGEM,
+  limite: { largura: number; altura: number } | null = LIMITE_IMAGEM,
 ): { largura: number; altura: number } | null {
-  if (ladoMaximo === null || bytes <= TAMANHO_LEVE_IMAGEM) return null;
-  if (Math.max(imagem.largura, imagem.altura) <= ladoMaximo) return null;
-  return tamanhoNaFolha(imagem, { largura: ladoMaximo, altura: ladoMaximo });
+  if (limite === null || bytes <= TAMANHO_LEVE_IMAGEM) return null;
+  if (imagem.largura <= limite.largura && imagem.altura <= limite.altura) return null;
+  return tamanhoNaFolha(imagem, limite);
 }
 
 const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

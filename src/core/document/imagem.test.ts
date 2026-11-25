@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { MAXIMO_NA_FOLHA } from "../export/docx/media";
 import {
-  LADO_MAXIMO_IMAGEM,
+  LIMITE_IMAGEM,
   lerCabecalhoImagem,
   TAMANHO_LEVE_IMAGEM,
   tamanhoAoGuardar,
@@ -115,42 +116,48 @@ describe("tamanhoNaFolha", () => {
 // Passo 9.3.1 — redução, feita para poder ser desfeita.
 describe("tamanhoAoGuardar", () => {
   const PESADA = TAMANHO_LEVE_IMAGEM + 1;
+  const LIMITE = { largura: 1900, altura: 2130 };
 
-  it("o lado maior cai ao limite, na proporção: deitada, em pé e quadrada", () => {
+  it("cabe no limite, na proporção: deitada, em pé e quadrada", () => {
     const reduz = (largura: number, altura: number) =>
-      tamanhoAoGuardar({ largura, altura }, PESADA, 1900);
+      tamanhoAoGuardar({ largura, altura }, PESADA, LIMITE);
     expect(reduz(4000, 3000)).toEqual({ largura: 1900, altura: 1425 });
-    expect(reduz(3000, 4000)).toEqual({ largura: 1425, altura: 1900 });
-    expect(reduz(1901, 1901)).toEqual({ largura: 1900, altura: 1900 });
+    expect(reduz(3000, 4000)).toEqual({ largura: 1598, altura: 2130 });
+    expect(reduz(2500, 2500)).toEqual({ largura: 1900, altura: 1900 });
   });
 
   it("a que já cabe não é tocada, nem ampliada", () => {
-    expect(tamanhoAoGuardar({ largura: 1900, altura: 1900 }, PESADA, 1900)).toBeNull();
-    expect(tamanhoAoGuardar({ largura: 100, altura: 50 }, PESADA, 1900)).toBeNull();
+    expect(tamanhoAoGuardar(LIMITE, PESADA, LIMITE)).toBeNull();
+    expect(tamanhoAoGuardar({ largura: 100, altura: 50 }, PESADA, LIMITE)).toBeNull();
+  });
+
+  it("basta um lado passar", () => {
+    expect(tamanhoAoGuardar({ largura: 1901, altura: 10 }, PESADA, LIMITE)).not.toBeNull();
+    expect(tamanhoAoGuardar({ largura: 10, altura: 2131 }, PESADA, LIMITE)).not.toBeNull();
   });
 
   it("a leve não é tocada, por mais pixels que tenha", () => {
-    expect(tamanhoAoGuardar({ largura: 8000, altura: 8000 }, TAMANHO_LEVE_IMAGEM, 1900)).toBeNull();
+    expect(
+      tamanhoAoGuardar({ largura: 8000, altura: 8000 }, TAMANHO_LEVE_IMAGEM, LIMITE),
+    ).toBeNull();
   });
 
   it("sem limite (`null`), nenhuma é reduzida: é como se desfaz", () => {
     expect(tamanhoAoGuardar({ largura: 9000, altura: 9000 }, PESADA, null)).toBeNull();
   });
 
-  it("o limite dá 300 dpi na largura útil da folha, 16 cm", () => {
-    expect(LADO_MAXIMO_IMAGEM).not.toBeNull();
-    expect(LADO_MAXIMO_IMAGEM! / (16 / 2.54)).toBeGreaterThanOrEqual(300);
-  });
-
-  it("a reduzida sai do mesmo tamanho na folha", () => {
-    const folha = { largura: 605, altura: 680 };
-    for (const original of [
-      { largura: 4000, altura: 3000 },
-      { largura: 3000, altura: 4000 },
-      { largura: 6000, altura: 2000 },
-    ]) {
-      const reduzida = tamanhoAoGuardar(original, PESADA, 1900)!;
-      expect(tamanhoNaFolha(reduzida, folha)).toEqual(tamanhoNaFolha(original, folha));
-    }
+  it.each([
+    ["deitada", { largura: 4000, altura: 3000 }],
+    ["em pé", { largura: 3000, altura: 4000 }],
+    ["quadrada", { largura: 4000, altura: 4000 }],
+    ["panorâmica", { largura: 9000, altura: 3000 }],
+    ["muito alta", { largura: 3000, altura: 9000 }],
+  ])("%s: 300 dpi na folha, e do mesmo tamanho que a original", (_, original) => {
+    expect(LIMITE_IMAGEM).not.toBeNull();
+    const reduzida = tamanhoAoGuardar(original, PESADA)!;
+    const naFolha = tamanhoNaFolha(reduzida, MAXIMO_NA_FOLHA);
+    expect(naFolha).toEqual(tamanhoNaFolha(original, MAXIMO_NA_FOLHA));
+    // `tamanhoNaFolha` conta em pixels de 96 por polegada.
+    expect(reduzida.largura / (naFolha.largura / 96)).toBeGreaterThanOrEqual(299);
   });
 });

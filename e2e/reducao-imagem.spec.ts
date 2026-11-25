@@ -145,9 +145,9 @@ test("foto em pé do celular: a rotação do EXIF vai para a imagem", async ({ p
     .getByLabel(/Arquivo de imagem/)
     .setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: deitada });
 
-  await expect(figura.getByRole("status")).toContainText("de 2600 × 3600 para 1372 × 1900");
+  await expect(figura.getByRole("status")).toContainText("de 2600 × 3600 para 1538 × 2130");
   const [imagem] = await guardadas(page);
-  expect(imagem).toMatchObject({ largura: 1372, altura: 1900 });
+  expect(imagem).toMatchObject({ largura: 1538, altura: 2130 });
 
   // Girada à direita, o canto vermelho vai para cima, à direita.
   const cantos = await figura.locator("img").evaluate(async (img: HTMLImageElement) => {

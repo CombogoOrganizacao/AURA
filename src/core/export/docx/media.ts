@@ -23,7 +23,7 @@ const pixels = (twips: number) => Math.floor((twips * 96) / 1440);
 // A imagem cabe na largura útil da folha. A altura máxima deixa, na mesma
 // página, lugar para a legenda acima e a fonte abaixo: a mancha útil de uma
 // A4 com margens 3 e 2 tem 24,7 cm de altura.
-const MAXIMO_NA_FOLHA = {
+export const MAXIMO_NA_FOLHA = {
   largura: pixels(ABNT.larguraUtil),
   altura: pixels(ABNT.alturaMaximaFigura),
 };

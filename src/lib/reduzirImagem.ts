@@ -6,7 +6,7 @@ import {
 } from "@/core/document/imagem";
 
 // A imagem pronta para guardar (passo 9.3.1): reduzida, se for grande. A regra
-// está em `core/document/imagem.ts` (`LADO_MAXIMO_IMAGEM`); aqui, só o
+// está em `core/document/imagem.ts` (`LIMITE_IMAGEM`); aqui, só o
 // redesenho, que precisa do navegador.
 //
 // Toda dúvida se resolve pela imagem original: se o navegador não a decodifica,
