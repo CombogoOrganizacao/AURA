@@ -126,12 +126,15 @@ async function passarPor(
   return juntarPartes(pedacos, { quantas: pedacos.length, tamanho: total });
 }
 
-export async function comprimirDocumento(documento: Documento): Promise<ConteudoComprimido> {
+export async function comprimirDocumento(
+  documento: Documento,
+  tamanhoMaximo: number = TAMANHO_MAXIMO_CONTEUDO,
+): Promise<ConteudoComprimido> {
   const json = new TextEncoder().encode(JSON.stringify(documento));
   if (json.length > TAMANHO_MAXIMO_EXPANDIDO) throw new ErroConteudo("grande-demais");
 
   const bytes = await passarPor(json, new CompressionStream("gzip"), Number.POSITIVE_INFINITY);
-  if (bytes.length > TAMANHO_MAXIMO_CONTEUDO) throw new ErroConteudo("grande-demais");
+  if (bytes.length > tamanhoMaximo) throw new ErroConteudo("grande-demais");
 
   return { formato: FORMATO_CONTEUDO, tamanho: bytes.length, partes: dividirEmPartes(bytes) };
 }

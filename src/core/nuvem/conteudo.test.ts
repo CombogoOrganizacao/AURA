@@ -64,6 +64,9 @@ function documentoGrande(caracteres: number): Documento {
   return documento;
 }
 
+// Duas partes e um pouco. Gerado uma vez só: é lento.
+const DE_VARIAS_PARTES = documentoGrande(2_700_000);
+
 const TAMANHO_DO_JSON = (documento: Documento) =>
   new TextEncoder().encode(JSON.stringify(documento)).length;
 
@@ -76,7 +79,7 @@ describe("ida e volta", () => {
   it.each([
     ["vazio", novoDocumento()],
     ["com um de cada elemento", documentoCompleto()],
-    ["de várias partes", documentoGrande(3_000_000)],
+    ["de várias partes", DE_VARIAS_PARTES],
   ])("documento %s volta igual", async (_, documento) => {
     const conteudo = await comprimirDocumento(documento);
     expect(await lerDocumentoComprimido(documento.id, lido(conteudo))).toEqual(documento);
@@ -96,7 +99,7 @@ describe("ida e volta", () => {
   });
 
   it("cada parte cabe no registro, e o tamanho é a soma delas", async () => {
-    const { partes, tamanho } = await comprimirDocumento(documentoGrande(3_000_000));
+    const { partes, tamanho } = await comprimirDocumento(DE_VARIAS_PARTES);
     expect(partes.length).toBeGreaterThan(1);
     for (const parte of partes) expect(parte.length).toBeLessThanOrEqual(TAMANHO_PARTE);
     expect(partes.reduce((soma, parte) => soma + parte.length, 0)).toBe(tamanho);
@@ -141,7 +144,7 @@ describe("dividir e juntar", () => {
 });
 
 describe("nunca devolve um trabalho pela metade", () => {
-  const documento = documentoGrande(3_000_000);
+  const documento = DE_VARIAS_PARTES;
 
   it("parte que falta: no começo, no meio ou no fim", async () => {
     const conteudo = lido(await comprimirDocumento(documento));
@@ -281,10 +284,16 @@ describe("nunca devolve um trabalho pela metade", () => {
 });
 
 describe("limites", () => {
+  // Com um limite menor: gerar 10 MiB que o gzip não encolhe leva segundos.
   it("trabalho que não cabe na nuvem é recusado, e não cortado", async () => {
-    expect(await codigoDe(() => comprimirDocumento(documentoGrande(15_000_000)))).toBe(
-      "grande-demais",
-    );
+    const documento = documentoGrande(20_000);
+    const { tamanho } = await comprimirDocumento(documento);
+    expect(await codigoDe(() => comprimirDocumento(documento, tamanho - 1))).toBe("grande-demais");
+    expect((await comprimirDocumento(documento, tamanho)).tamanho).toBe(tamanho);
+  });
+
+  it("o limite, se nada for dito, é o da nuvem", () => {
+    expect(TAMANHO_MAXIMO_CONTEUDO).toBe(11 * 900 * 1024);
   });
 
   // Quem mudar um lado só descobre aqui, e não quando a nuvem recusar.
