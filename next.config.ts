@@ -11,6 +11,11 @@ const isDev = process.env.NODE_ENV === "development";
 // sanitização do editor, não a CSP — ver invariante em CLAUDE.md. SRI (abaixo)
 // ainda cobre a integridade dos bundles carregados por src.
 //
+// `connect-src` libera o login (Identity Toolkit e renovação da sessão) e o
+// banco do Firebase, e nada mais (passo 9.1). Sem curinga: `*.googleapis.com`
+// abriria o Gemini direto do navegador, que o CLAUDE.md proíbe. O login é só
+// por e-mail e senha, então script e quadro de fora continuam bloqueados.
+//
 // `form-action` libera uma origem de fora, e só uma: o POST do "Abrir no
 // Overleaf" (passo 6.3.1, `components/editor/BotaoOverleaf.tsx`), que leva
 // o projeto dentro do formulário, sem gerar URL do trabalho.
@@ -20,7 +25,7 @@ const cspHeader = `
   style-src 'self' 'unsafe-inline';
   img-src 'self' data:;
   font-src 'self';
-  connect-src 'self';
+  connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com;
   object-src 'none';
   base-uri 'self';
   form-action 'self' https://www.overleaf.com;

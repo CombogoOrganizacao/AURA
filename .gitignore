@@ -20,6 +20,13 @@ next-env.d.ts
 .env.local
 .env.*.local
 
+# Firebase: conta de serviço (segredo), estado local e logs
+*firebase-adminsdk*.json
+serviceAccount*.json
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+
 # Vercel
 .vercel
 
