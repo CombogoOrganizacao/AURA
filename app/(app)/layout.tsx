@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { AppTopBar } from "@/components/app/AppTopBar";
+import { AvisoEmail } from "@/components/conta/AvisoEmail";
 
 // Casca das telas internas — "Meus documentos" (2B.8) e "Central de
 // editais" (2B.9), as duas próximas a entrar neste grupo de rotas. A
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <AppTopBar mode="app" />
+      <AvisoEmail />
       <div className="flex flex-1 flex-col">{children}</div>
     </div>
   );

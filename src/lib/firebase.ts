@@ -1,6 +1,6 @@
 import type { FirebaseApp } from "firebase/app";
 
-import { lerConfigFirebase } from "@/core/nuvem/configFirebase";
+import { lerConfigFirebase, usaSimulador } from "@/core/nuvem/configFirebase";
 
 // Ligação com o Firebase (passo 9.1). Só aqui se lê a configuração, e o SDK é
 // importado sob demanda: sem as variáveis, nenhum código do Firebase chega ao
@@ -16,7 +16,9 @@ const leitura = lerConfigFirebase({
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 });
 
-export const nuvemConfigurada = leitura.situacao === "configurado";
+export const configNuvem = leitura.situacao;
+
+export const nuvemNoSimulador = usaSimulador(leitura, process.env.NEXT_PUBLIC_FIREBASE_SIMULADOR);
 
 // `null` sem configuração nenhuma. Configuração pela metade lança erro, em vez
 // de cair no modo local sem avisar.

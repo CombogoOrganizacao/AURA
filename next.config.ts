@@ -19,18 +19,27 @@ const isDev = process.env.NODE_ENV === "development";
 // `form-action` libera uma origem de fora, e só uma: o POST do "Abrir no
 // Overleaf" (passo 6.3.1, `components/editor/BotaoOverleaf.tsx`), que leva
 // o projeto dentro do formulário, sem gerar URL do trabalho.
+// Só nos testes de conta e nuvem (`npm run e2e:nuvem`): o simulador atende em
+// http, na própria máquina. Vale o projeto fictício, como em `src/lib/firebase.ts`.
+const simulador =
+  process.env.NEXT_PUBLIC_FIREBASE_SIMULADOR === "1" &&
+  (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "").startsWith("demo-");
+const origensDaNuvem = simulador
+  ? "http://127.0.0.1:9099 http://127.0.0.1:8080"
+  : "https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com";
+
 const cspHeader = `
   default-src 'self';
   script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""};
   style-src 'self' 'unsafe-inline';
   img-src 'self' data:;
   font-src 'self';
-  connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com;
+  connect-src 'self' ${origensDaNuvem};
   object-src 'none';
   base-uri 'self';
   form-action 'self' https://www.overleaf.com;
   frame-ancestors 'none';
-  upgrade-insecure-requests;
+  ${simulador ? "" : "upgrade-insecure-requests;"}
 `
   .replace(/\s{2,}/g, " ")
   .trim();

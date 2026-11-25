@@ -23,6 +23,16 @@ export type LeituraConfigFirebase =
   // modo local faria o usuário achar que o trabalho está na nuvem.
   | { situacao: "incompleto"; faltam: (keyof ConfigFirebase)[] };
 
+// O simulador só com projeto fictício (`demo-`, que o próprio Firebase reserva
+// para isso): a variável esquecida em produção não desvia os dados de ninguém.
+export function usaSimulador(leitura: LeituraConfigFirebase, variavel: string | undefined) {
+  return (
+    variavel === "1" &&
+    leitura.situacao === "configurado" &&
+    leitura.config.projectId.startsWith("demo-")
+  );
+}
+
 const CAMPOS = ["apiKey", "authDomain", "projectId", "appId"] as const;
 
 export function lerConfigFirebase(variaveis: VariaveisFirebase): LeituraConfigFirebase {

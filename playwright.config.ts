@@ -28,6 +28,14 @@ export default defineConfig({
     // reaproveitado, e a iteração local não muda; aí a suíte roda contra o dev,
     // e vale o atropelo descrito acima (`npm run e2e -- --workers=2`).
     command: "npm run build && npm run start",
+    // Sem a nuvem, mesmo com `.env.local`: estes testes não falam com o Firebase
+    // de verdade. Os de conta rodam no simulador (`npm run e2e:nuvem`).
+    env: {
+      NEXT_PUBLIC_FIREBASE_API_KEY: "",
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "",
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "",
+      NEXT_PUBLIC_FIREBASE_APP_ID: "",
+    },
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     // O padrão é 60 s, e um build frio passa disso.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, Newsreader, Roboto, Work_Sans } from "next/font/google";
 import { AvisoAmbienteInterno } from "@/components/AvisoAmbienteInterno";
 import { PersistenciaProvider } from "@/lib/persistence-provider";
+import { SessaoProvider } from "@/lib/sessao-provider";
 import "./globals.css";
 
 // As quatro famílias do design system AURA (docs/design.md), auto-hospedadas
@@ -46,7 +47,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <AvisoAmbienteInterno />
-        <PersistenciaProvider>{children}</PersistenciaProvider>
+        <SessaoProvider>
+          <PersistenciaProvider>{children}</PersistenciaProvider>
+        </SessaoProvider>
       </body>
     </html>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lerConfigFirebase } from "./configFirebase";
+import { lerConfigFirebase, usaSimulador } from "./configFirebase";
 
 const COMPLETA = {
   apiKey: "chave",
@@ -39,5 +39,20 @@ describe("lerConfigFirebase", () => {
       situacao: "incompleto",
       faltam: ["projectId", "appId"],
     });
+  });
+});
+
+describe("usaSimulador", () => {
+  const demo = lerConfigFirebase({ ...COMPLETA, projectId: "demo-aura" });
+
+  it("só com a variável ligada e projeto fictício", () => {
+    expect(usaSimulador(demo, "1")).toBe(true);
+    expect(usaSimulador(demo, undefined)).toBe(false);
+    expect(usaSimulador(demo, "0")).toBe(false);
+  });
+
+  it("nunca num projeto de verdade, nem sem configuração", () => {
+    expect(usaSimulador(lerConfigFirebase(COMPLETA), "1")).toBe(false);
+    expect(usaSimulador(lerConfigFirebase(VAZIA), "1")).toBe(false);
   });
 });

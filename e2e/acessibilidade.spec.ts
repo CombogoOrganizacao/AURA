@@ -51,7 +51,7 @@ async function novoDocumento(page: Page) {
 }
 
 test.describe("axe: nenhuma violação WCAG 2.1 AA detectável", () => {
-  for (const rota of ["/", "/entrar", "/cadastrar", "/documentos", "/editais"]) {
+  for (const rota of ["/", "/entrar", "/cadastrar", "/recuperar", "/documentos", "/editais"]) {
     test(rota, async ({ page }) => {
       await page.goto(rota);
       // O botão fica pronto quando a persistência abre; varrer antes deixa a
@@ -155,7 +155,7 @@ async function percorrerComTab(page: Page, limite: number) {
 }
 
 test.describe("teclado: toda parada de Tab mostra o foco", () => {
-  for (const rota of ["/", "/entrar", "/cadastrar", "/documentos", "/editais"]) {
+  for (const rota of ["/", "/entrar", "/cadastrar", "/recuperar", "/documentos", "/editais"]) {
     test(rota, async ({ page }) => {
       await page.goto(rota);
       expect(await percorrerComTab(page, 40)).toEqual([]);
