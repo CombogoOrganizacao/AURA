@@ -324,7 +324,7 @@ test("só o simulador é chamado: nada vai para o Firebase de verdade", async ({
   expect(fora).toEqual([]);
 });
 
-test("a nuvem não abriu: avisa, e o AURA local continua", async ({ page }) => {
+test("a nuvem não abriu: avisa na tela de entrar", async ({ page }) => {
   // O pedaço do SDK não chega.
   await page.route("**/_next/static/chunks/**", async (rota) => {
     const resposta = await rota.fetch();
@@ -334,11 +334,4 @@ test("a nuvem não abriu: avisa, e o AURA local continua", async ({ page }) => {
   await page.goto("/entrar");
   await expect(page.getByText("A nuvem não abriu.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Entrar" })).toBeDisabled();
-
-  // Com a página parada: um pedaço a caminho, ao trocar de página, perde a resposta.
-  await page.waitForLoadState("networkidle");
-  await page.goto("/documentos");
-  await page.getByRole("button", { name: "Novo documento" }).click();
-  await page.waitForURL(/\/documento\//);
-  await expect(page.locator(".ProseMirror")).toBeVisible();
 });

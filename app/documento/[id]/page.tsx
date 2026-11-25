@@ -1,3 +1,4 @@
+import { PorConta } from "@/components/conta/PorConta";
 import { DocumentoEditor } from "@/components/documento/DocumentoEditor";
 
 // Tela de edição (passo 1.3.5). Servidor só resolve o `id` da rota; quem faz
@@ -15,5 +16,9 @@ import { DocumentoEditor } from "@/components/documento/DocumentoEditor";
 export default async function DocumentoPage(props: PageProps<"/documento/[id]">) {
   const { id } = await props.params;
 
-  return <DocumentoEditor documentoId={id} />;
+  return (
+    <PorConta sairAoTrocar>
+      <DocumentoEditor documentoId={id} />
+    </PorConta>
+  );
 }
