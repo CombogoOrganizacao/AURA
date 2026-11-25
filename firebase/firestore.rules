@@ -1,0 +1,145 @@
+rules_version = '2';
+
+// Regras do Firestore (passo 9.2, docs/to-do-nuvem.md). São elas que protegem
+// os dados: a configuração do app é pública, e qualquer um pode chamar o banco.
+//
+// - Cada um só alcança `users/{seu uid}`. O resto é negado, e o que não está
+//   escrito aqui também.
+// - E-mail verificado: o espaço gratuito é de todos, e sem isto bastaria um
+//   endereço inventado para gastá-lo.
+// - Só os campos previstos, com tipo e tamanho: não cabe chave de IA nem outro
+//   dado solto.
+// - `revisao` só anda de um em um. Quem partiu de uma cópia velha é recusado, em
+//   vez de apagar o que outro computador gravou.
+//
+// Não usam `get()` nem `exists()`: cada um contaria como leitura na cota.
+//
+// O que as regras NÃO fazem: limitar quantos trabalhos uma conta cria. Contar
+// exigiria código no servidor, fora do plano gratuito.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function dono(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    function novo() {
+      return request.resource.data;
+    }
+
+    function idValido(id) {
+      return id.size() <= 64 && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function texto(valor, maximo) {
+      return valor is string && valor.size() <= maximo;
+    }
+
+    function inteiro(valor, minimo, maximo) {
+      return valor is int && valor >= minimo && valor <= maximo;
+    }
+
+    // O conteúdo comprimido, em partes: até 11 de 900 KiB, o que cabe numa
+    // gravação só (10 MiB por pedido).
+    function conteudo() {
+      return inteiro(novo().formato, 1, 1000)
+        && inteiro(novo().partes, 1, 11)
+        && inteiro(novo().tamanho, 1, 10485760);
+    }
+
+    function parteValida(n) {
+      return n.matches('^([0-9]|10)$')
+        && novo().keys().hasOnly(['bytes'])
+        && novo().keys().hasAll(['bytes'])
+        && novo().bytes is bytes
+        && novo().bytes.size() >= 1
+        && novo().bytes.size() <= 921600;
+    }
+
+    match /users/{uid} {
+      match /documents/{docId} {
+        function documentoValido() {
+          return novo().keys().hasOnly(
+              ['titulo', 'atualizadoEm', 'revisao', 'formato', 'partes', 'tamanho'])
+            && novo().keys().hasAll(
+              ['titulo', 'atualizadoEm', 'revisao', 'formato', 'partes', 'tamanho'])
+            && texto(novo().titulo, 1000)
+            && novo().atualizadoEm is timestamp
+            && novo().revisao is int
+            && conteudo();
+        }
+
+        allow read, delete: if dono(uid);
+        allow create: if dono(uid) && idValido(docId) && documentoValido()
+          && novo().revisao == 1;
+        allow update: if dono(uid) && documentoValido()
+          && novo().revisao == resource.data.revisao + 1;
+
+        match /parts/{n} {
+          allow read, delete: if dono(uid);
+          allow create, update: if dono(uid) && idValido(docId) && parteValida(n);
+        }
+
+        // Um snapshot não se edita: cria-se e apaga-se.
+        match /versions/{versaoId} {
+          function versaoValida() {
+            return novo().keys().hasOnly(
+                ['criadoEm', 'nome', 'automatica', 'formato', 'partes', 'tamanho'])
+              && novo().keys().hasAll(
+                ['criadoEm', 'automatica', 'formato', 'partes', 'tamanho'])
+              && novo().criadoEm is timestamp
+              && novo().automatica is bool
+              && (!('nome' in novo()) || texto(novo().nome, 1000))
+              && conteudo();
+          }
+
+          allow read, delete: if dono(uid);
+          allow create: if dono(uid) && idValido(docId) && idValido(versaoId) && versaoValida();
+
+          match /parts/{n} {
+            allow read, delete: if dono(uid);
+            allow create: if dono(uid) && idValido(docId) && idValido(versaoId)
+              && parteValida(n);
+          }
+        }
+
+        match /images/{imagemId} {
+          function imagemValida() {
+            return novo().keys().hasOnly(
+                ['formato', 'largura', 'altura', 'larguraOriginal', 'alturaOriginal',
+                 'partes', 'tamanho'])
+              && novo().keys().hasAll(['formato', 'largura', 'altura', 'partes', 'tamanho'])
+              && novo().formato in ['png', 'jpg']
+              && inteiro(novo().largura, 1, 100000)
+              && inteiro(novo().altura, 1, 100000)
+              && (!('larguraOriginal' in novo()) || inteiro(novo().larguraOriginal, 1, 100000))
+              && (!('alturaOriginal' in novo()) || inteiro(novo().alturaOriginal, 1, 100000))
+              && inteiro(novo().partes, 1, 6)
+              && inteiro(novo().tamanho, 1, 5242880);
+          }
+
+          allow read, delete: if dono(uid);
+          allow create, update: if dono(uid) && idValido(docId) && idValido(imagemId)
+            && imagemValida();
+
+          match /parts/{n} {
+            allow read, delete: if dono(uid);
+            allow create, update: if dono(uid) && idValido(docId) && idValido(imagemId)
+              && parteValida(n);
+          }
+        }
+      }
+
+      // `regras` em JSON: a forma é conferida ao ler, em `rules/presets.ts`.
+      match /presets/{presetId} {
+        allow read, delete: if dono(uid);
+        allow create, update: if dono(uid) && idValido(presetId)
+          && novo().keys().hasOnly(['nome', 'regras'])
+          && novo().keys().hasAll(['nome', 'regras'])
+          && texto(novo().nome, 1000)
+          && texto(novo().regras, 65536);
+      }
+    }
+  }
+}

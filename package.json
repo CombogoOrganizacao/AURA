@@ -12,7 +12,9 @@
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "emulador": "node firebase/emulador.mjs",
+    "test:regras": "node firebase/emulador.mjs npx vitest run --config vitest.regras.config.mts"
   },
   "dependencies": {
     "@tiptap/core": "^3.31.2",
@@ -35,6 +37,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
+    "@firebase/rules-unit-testing": "6.0.0",
     "@playwright/test": "^1.62.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
