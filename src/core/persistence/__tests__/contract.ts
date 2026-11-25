@@ -240,6 +240,14 @@ export function executarSuiteDeContrato(
         expect(Array.from(carregada!.bytes)).toEqual(Array.from(salva.bytes));
       });
 
+      // Passo 9.3.1: o tamanho de antes da redução.
+      it("guarda as medidas originais da imagem reduzida", async () => {
+        const salva = { ...imagem("doc-1"), larguraOriginal: 4000, alturaOriginal: 3000 };
+        await adaptador.salvarImagem(salva);
+
+        expect(await adaptador.carregarImagem("doc-1", "img-1")).toEqual(salva);
+      });
+
       it("carregarImagem devolve null para imagem inexistente ou de outro documento", async () => {
         await adaptador.salvarImagem(imagem("doc-1"));
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog } from "@/components/ui/Dialog";
 import { Radio } from "@/components/ui/Radio";
+import { tamanhoAoGuardar } from "@/core/document/imagem";
 import type { Aviso } from "@/core/import/latex/fonte";
 import type {
   CampoReimportado,
@@ -14,6 +15,7 @@ import type {
   Relatorio,
 } from "@/core/import/latex/reimport";
 import type { RelatorioDoProjeto } from "@/core/import/latex/reimportZip";
+import type { ImagemArmazenada } from "@/core/persistence/types";
 
 // De onde o arquivo vem: `.tex` avulso, `.zip` de projeto LaTeX ou `.docx`
 // do Word (passo 8.7.1).
@@ -29,6 +31,8 @@ export interface Alternativa {
   destino: Destino;
   // Do `.zip`, o relatório traz também referências, imagens e ignorados.
   relatorio: Relatorio | RelatorioDoProjeto;
+  // As que seriam gravadas: para dizer quantas são grandes (passo 9.3.1).
+  imagens: readonly ImagemArmazenada[];
 }
 
 interface ModalReimportacaoProps {
@@ -112,6 +116,9 @@ export function ModalReimportacao({
   const destino = alternativa?.destino ?? null;
   const relatorio = alternativa?.relatorio ?? null;
   const nadaAGravar = Boolean(relatorio?.semMudancas && destino?.tipo === "este");
+  const aReduzir = (alternativa?.imagens ?? []).filter((imagem) =>
+    tamanhoAoGuardar(imagem, imagem.bytes.length),
+  ).length;
 
   return (
     <Dialog
@@ -203,6 +210,15 @@ export function ModalReimportacao({
             )}
 
             {relatorio.avisos.length > 0 && <ListaDeAvisos avisos={relatorio.avisos} />}
+
+            {aReduzir > 0 && (
+              <p className="text-xs text-muted">
+                {aReduzir === 1
+                  ? "Uma imagem grande pode ser reduzida"
+                  : `${aReduzir} imagens grandes podem ser reduzidas`}
+                , para ocupar menos espaço. O tamanho na folha não muda.
+              </p>
+            )}
 
             {!nadaAGravar && destino.tipo !== "novo" && (
               <p className="text-xs text-muted">

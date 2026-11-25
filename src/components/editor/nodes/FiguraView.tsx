@@ -44,6 +44,8 @@ export function FiguraView({ node, editor, updateAttributes }: ReactNodeViewProp
   const [carregada, setCarregada] = useState<{ id: string; url: string | null } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // Da imagem que está na figura: trocar ou remover o faz sumir.
+  const [aviso, setAviso] = useState<{ id: string; texto: string } | null>(null);
   const campoArquivo = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -66,7 +68,9 @@ export function FiguraView({ node, editor, updateAttributes }: ReactNodeViewProp
     setEnviando(true);
     setErro(null);
     try {
-      updateAttributes({ imagem: await imagens.enviar(arquivo) });
+      const enviada = await imagens.enviar(arquivo);
+      setAviso(enviada.aviso ? { id: enviada.id, texto: enviada.aviso } : null);
+      updateAttributes({ imagem: enviada.id });
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : "Não foi possível guardar a imagem.");
     } finally {
@@ -120,6 +124,11 @@ export function FiguraView({ node, editor, updateAttributes }: ReactNodeViewProp
               </Button>
             )}
           </div>
+        )}
+        {aviso && aviso.id === imagemId && (
+          <p role="status" className="doc-figura-aviso">
+            {aviso.texto}
+          </p>
         )}
         {erro && (
           <p role="alert" className="doc-figura-erro">

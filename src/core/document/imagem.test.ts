@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { lerCabecalhoImagem, tamanhoNaFolha } from "./imagem";
+import {
+  LADO_MAXIMO_IMAGEM,
+  lerCabecalhoImagem,
+  TAMANHO_LEVE_IMAGEM,
+  tamanhoAoGuardar,
+  tamanhoNaFolha,
+} from "./imagem";
 
 // Passo 6.1.2 — o formato e as dimensões vêm dos bytes. Os arquivos aqui são
 // montados à mão, só com o cabeçalho: é tudo o que a leitura consulta.
@@ -103,5 +109,48 @@ describe("tamanhoNaFolha", () => {
       largura: 120,
       altura: 80,
     });
+  });
+});
+
+// Passo 9.3.1 — redução, feita para poder ser desfeita.
+describe("tamanhoAoGuardar", () => {
+  const PESADA = TAMANHO_LEVE_IMAGEM + 1;
+
+  it("o lado maior cai ao limite, na proporção: deitada, em pé e quadrada", () => {
+    const reduz = (largura: number, altura: number) =>
+      tamanhoAoGuardar({ largura, altura }, PESADA, 1900);
+    expect(reduz(4000, 3000)).toEqual({ largura: 1900, altura: 1425 });
+    expect(reduz(3000, 4000)).toEqual({ largura: 1425, altura: 1900 });
+    expect(reduz(1901, 1901)).toEqual({ largura: 1900, altura: 1900 });
+  });
+
+  it("a que já cabe não é tocada, nem ampliada", () => {
+    expect(tamanhoAoGuardar({ largura: 1900, altura: 1900 }, PESADA, 1900)).toBeNull();
+    expect(tamanhoAoGuardar({ largura: 100, altura: 50 }, PESADA, 1900)).toBeNull();
+  });
+
+  it("a leve não é tocada, por mais pixels que tenha", () => {
+    expect(tamanhoAoGuardar({ largura: 8000, altura: 8000 }, TAMANHO_LEVE_IMAGEM, 1900)).toBeNull();
+  });
+
+  it("sem limite (`null`), nenhuma é reduzida: é como se desfaz", () => {
+    expect(tamanhoAoGuardar({ largura: 9000, altura: 9000 }, PESADA, null)).toBeNull();
+  });
+
+  it("o limite dá 300 dpi na largura útil da folha, 16 cm", () => {
+    expect(LADO_MAXIMO_IMAGEM).not.toBeNull();
+    expect(LADO_MAXIMO_IMAGEM! / (16 / 2.54)).toBeGreaterThanOrEqual(300);
+  });
+
+  it("a reduzida sai do mesmo tamanho na folha", () => {
+    const folha = { largura: 605, altura: 680 };
+    for (const original of [
+      { largura: 4000, altura: 3000 },
+      { largura: 3000, altura: 4000 },
+      { largura: 6000, altura: 2000 },
+    ]) {
+      const reduzida = tamanhoAoGuardar(original, PESADA, 1900)!;
+      expect(tamanhoNaFolha(reduzida, folha)).toEqual(tamanhoNaFolha(original, folha));
+    }
   });
 });

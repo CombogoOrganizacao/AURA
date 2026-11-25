@@ -509,6 +509,13 @@
   font-style: normal;
 }
 
+.ProseMirror .doc-figura-aviso {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
 .ProseMirror .doc-figura-erro {
   font-family: var(--font-sans);
   font-style: normal;

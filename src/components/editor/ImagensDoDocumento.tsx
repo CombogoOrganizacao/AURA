@@ -9,6 +9,7 @@ import {
   type FormatoImagem,
 } from "@/core/document/imagem";
 import type { AdaptadorPersistencia } from "@/core/persistence/types";
+import { avisoDeReducao, prontaParaGuardar } from "@/lib/reduzirImagem";
 
 // Imagens das figuras (passo 6.1.2). O node view da figura (`FiguraView`)
 // não sabe de persistência nem de documento: recebe daqui só enviar um
@@ -20,8 +21,9 @@ import type { AdaptadorPersistencia } from "@/core/persistence/types";
 // abrir mais uma origem.
 
 export interface ImagensDoDocumento {
-  // Confere e guarda o arquivo; devolve o id para gravar na figura.
-  enviar(arquivo: File): Promise<string>;
+  // Confere, reduz se for grande (passo 9.3.1) e guarda o arquivo. Devolve o id
+  // para gravar na figura, e o aviso se a imagem foi reduzida.
+  enviar(arquivo: File): Promise<{ id: string; aviso: string | null }>;
   // A imagem como data URL, ou `null` se ela não existe mais.
   carregar(id: string): Promise<string | null>;
 }
@@ -66,9 +68,10 @@ export function ProvedorImagens({
           throw new Error("Use uma imagem PNG ou JPEG.");
         }
         const id = crypto.randomUUID();
-        await persistencia.salvarImagem({ id, documentoId, ...dados, bytes });
-        cache.set(id, Promise.resolve(dataUrl(dados.formato, bytes)));
-        return id;
+        const imagem = await prontaParaGuardar({ id, documentoId, ...dados, bytes });
+        await persistencia.salvarImagem(imagem);
+        cache.set(id, Promise.resolve(dataUrl(imagem.formato, imagem.bytes)));
+        return { id, aviso: avisoDeReducao(imagem) };
       },
 
       carregar(id) {

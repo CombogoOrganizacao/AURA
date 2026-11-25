@@ -30,6 +30,7 @@ import type { ImagemArmazenada } from "@/core/persistence/types";
 import { substituirDocumento } from "@/core/persistence/versions";
 import { converterDocx, type DocxConvertido } from "@/lib/lerDocx";
 import { usePersistencia } from "@/lib/persistence-provider";
+import { prontaParaGuardar } from "@/lib/reduzirImagem";
 
 import {
   ModalReimportacao,
@@ -59,6 +60,7 @@ interface Montado {
 }
 
 interface Alternativa extends Montado, AlternativaDoModal {
+  imagens: ImagemArmazenada[];
   // O documento de destino como estava ao ler o arquivo (`null` se novo).
   atual: Documento | null;
 }
@@ -290,7 +292,9 @@ export function BotaoReimportar({ documento, substituir, salvarAgora }: BotaoRei
     try {
       // As imagens antes do documento: ele nunca aponta para uma imagem que
       // ainda não existe.
-      for (const imagem of imagens) await persistencia.salvarImagem(imagem);
+      for (const imagem of imagens) {
+        await persistencia.salvarImagem(await prontaParaGuardar(imagem));
+      }
 
       if (destino.tipo === "este") {
         await substituir(final, NOME_DA_VERSAO_ANTERIOR);

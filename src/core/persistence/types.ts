@@ -22,10 +22,9 @@ export interface ResumoDocumento {
 // snapshot manual (nomeado pela pessoa); ausente, é automático.
 //
 // O resumo e o snapshot andam separados de propósito: listar o histórico não
-// carrega nenhum documento inteiro. No Firestore, o resumo vira um documento
-// pequeno na subcoleção de versões, e o snapshot vai para o Cloud Storage
-// (docs/aura-decisoes-e-pendencias.md §1.11), porque o documento inteiro
-// pode passar do limite de 1 MB por documento do Firestore.
+// carrega nenhum documento inteiro. No Firestore, o resumo é um registro
+// pequeno na subcoleção de versões, e o snapshot vai comprimido, em partes,
+// abaixo dele (docs/to-do-nuvem.md).
 export interface ResumoVersao {
   id: string;
   criadoEm: Date;
@@ -36,9 +35,8 @@ export interface ResumoVersao {
 // Imagem de uma figura (passo 6.1.2). O documento guarda só o `id`
 // (`NoFigura.imagem`); os bytes ficam aqui, fora dele. Dentro do documento,
 // cada autosave regravaria as imagens, cada versão do histórico guardaria
-// uma cópia, e no Firestore o documento passaria do limite de 1 MB. No
-// Firestore, os bytes vão para o Cloud Storage (docs/aura-decisoes-e-
-// pendencias.md §1.11).
+// uma cópia, e no Firestore o documento passaria do limite de 1 MB. Na nuvem,
+// os bytes vão em partes, num registro à parte (docs/to-do-nuvem.md).
 //
 // Uma imagem nunca é apagada sozinha, nem ao ser trocada na figura: uma
 // versão do histórico pode apontar para ela. Sai só com o documento.
@@ -49,6 +47,10 @@ export interface ImagemArmazenada {
   // Em pixels.
   largura: number;
   altura: number;
+  // Só nas que o AURA reduziu ao guardar (passo 9.3.1): como eram antes. É o
+  // que diz quais precisariam ser inseridas de novo se a redução acabar.
+  larguraOriginal?: number;
+  alturaOriginal?: number;
   bytes: Uint8Array;
 }
 
