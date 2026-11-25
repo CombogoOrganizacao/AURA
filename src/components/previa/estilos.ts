@@ -73,11 +73,19 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
 
 .pv-elemento-novo { break-before: page; }
 
+/* word-spacing: no texto justificado, o Word aperta um pouco os espaços para
+   caber mais uma palavra na linha; o navegador só os alarga. Com o espaço um
+   pouco menor, o navegador quebra como o Word, e a justificação devolve a
+   largura. Medido parágrafo a parágrafo contra o Word em dois textos (um em
+   Times e Arial): sem isto, 54/58, 229/242 e 234/242 parágrafos com o mesmo
+   número de linhas; com isto, 56/58, 238/242 e 240/242 (8.8.6, 25/11/2026).
+   Alinhado à esquerda, os dois já quebram igual: não é a fonte nem o kerning. */
 .pv-paragrafo {
   margin: 0;
   font-size: 12pt;
   text-indent: 1.25cm;
   text-align: justify;
+  word-spacing: -0.048em;
   orphans: 2;
   widows: 2;
 }
