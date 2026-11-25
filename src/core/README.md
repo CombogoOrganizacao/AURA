@@ -9,9 +9,10 @@ no navegador ou que exija um componente montado. Se o código importou algo do
 navegador, está na camada errada (ver `CLAUDE.md`).
 
 **Exceção registrada:** o adaptador IndexedDB (`persistence/indexeddb.ts`)
-usa o global `indexedDB`. Fica aqui por decisão (§1.14 de
+usa o global `indexedDB`, e o da nuvem (`persistence/firestore.ts`), o SDK do
+Firebase; este é testado no simulador (`npm run test:regras`). Ficam aqui por decisão (§1.14 de
 `docs/aura-decisoes-e-pendencias.md`), ao lado da interface que implementa,
-e é testado no Vitest com `fake-indexeddb`. Os componentes não o importam
+e o IndexedDB é testado no Vitest com `fake-indexeddb`. Os componentes não o importam
 direto (regra `no-restricted-imports` do ESLint): passam por
 `src/lib/persistence-provider.tsx`.
 

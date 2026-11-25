@@ -8,5 +8,7 @@ export default defineConfig({
     environment: "node",
     testTimeout: 20_000,
     hookTimeout: 30_000,
+    // Os arquivos dividem o mesmo simulador, e cada teste o esvazia.
+    fileParallelism: false,
   },
 });

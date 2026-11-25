@@ -18,9 +18,9 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: ["**/core/persistence/indexeddb"],
+              group: ["**/core/persistence/indexeddb", "**/core/persistence/firestore", "firebase/*"],
               message:
-                "Componentes não falam com o IndexedDB direto — use usePersistencia() de @/lib/persistence-provider.",
+                "Componentes não falam com o IndexedDB nem com o Firebase direto — use usePersistencia() de @/lib/persistence-provider.",
             },
           ],
         },
