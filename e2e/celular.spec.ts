@@ -118,3 +118,24 @@ test("atravessar os 768 px não remonta o editor: o desfazer continua", async ({
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(introducao).toHaveText("Texto da introdução.");
 });
+
+// A barra do topo empurrava o botão da conta para fora da tela. O conteúdo da
+// página inicial ainda é só de computador: dela, confere-se a barra.
+test("a barra do topo cabe na tela, com a conta e o Entrar à vista", async ({ page }) => {
+  for (const largura of [360, 375, 414]) {
+    await page.setViewportSize({ width: largura, height: 740 });
+    for (const rota of ["/documentos", "/editais"]) {
+      await page.goto(rota);
+      const conta = page.getByRole("button", { name: "Conta" });
+      await expect(conta).toBeInViewport({ ratio: 1 });
+      const medida = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(medida, `${rota} em ${largura}`).toBe(largura);
+    }
+    await page.goto("/");
+    for (const nome of ["Entrar", "Comece grátis"]) {
+      await expect(page.getByRole("banner").getByRole("link", { name: nome })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+  }
+});

@@ -42,9 +42,9 @@ export function AppTopBar({ mode, docTitle, statusAutosave, aviso, acoes }: AppT
     <header
       className={[
         "flex h-[var(--topbar-h)] shrink-0 items-center border-b border-[var(--border-subtle)] bg-card",
-        // No celular, o editor aperta a barra (6.4.4); as outras telas ficam
-        // como estavam.
-        mode === "editor" ? "gap-2 px-3 md:gap-6 md:px-6" : "gap-6 px-6",
+        // No celular a barra aperta (6.4.4).
+        mode === "editor" ? "gap-2" : "gap-3",
+        "px-3 md:gap-6 md:px-6",
       ].join(" ")}
     >
       {/* No editor em tela estreita, a seta de voltar já leva a "Meus
@@ -59,7 +59,9 @@ export function AppTopBar({ mode, docTitle, statusAutosave, aviso, acoes }: AppT
 
       {mode === "guest" && (
         <>
-          <nav className="flex flex-1 items-center justify-center gap-6">
+          {/* No celular os dois atalhos da própria página não cabem, e quem
+              rola chega a eles. */}
+          <nav className="hidden flex-1 items-center justify-center gap-6 md:flex">
             <Link
               href="/#recursos"
               className="font-sans text-sm text-body no-underline hover:text-bordo-700"
@@ -76,7 +78,7 @@ export function AppTopBar({ mode, docTitle, statusAutosave, aviso, acoes }: AppT
           </nav>
           <Link
             href="/entrar"
-            className="font-sans text-sm text-body no-underline hover:text-bordo-700"
+            className="ml-auto font-sans text-sm text-body no-underline hover:text-bordo-700 md:ml-0"
           >
             Entrar
           </Link>
@@ -88,7 +90,7 @@ export function AppTopBar({ mode, docTitle, statusAutosave, aviso, acoes }: AppT
 
       {mode === "app" && (
         <>
-          <nav className="flex flex-1 items-stretch gap-5 self-stretch">
+          <nav className="flex min-w-0 flex-1 items-stretch gap-3 self-stretch md:gap-5">
             {NAV_APP.map((item) => {
               const ativo = caminho === item.href;
               return (
@@ -97,7 +99,7 @@ export function AppTopBar({ mode, docTitle, statusAutosave, aviso, acoes }: AppT
                   href={item.href}
                   aria-current={ativo ? "page" : undefined}
                   className={[
-                    "-mb-px flex items-center border-b-2 px-0.5 font-sans text-sm no-underline",
+                    "-mb-px flex items-center border-b-2 px-0.5 font-sans text-xs leading-tight no-underline md:text-sm",
                     "transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-standard)]",
                     ativo
                       ? "border-bordo-700 font-semibold text-bordo-700"
