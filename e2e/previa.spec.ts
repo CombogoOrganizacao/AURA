@@ -256,3 +256,51 @@ test("a tela da prévia passa no axe", async ({ page }) => {
   ).toEqual([]);
   await expect(tela).toBeVisible();
 });
+
+// Passo 8.8.5. O bloco da tabela tinha `break-inside: avoid`, e o Paged.js
+// desenhava duas vezes a tabela que não cabia no resto da folha; as células
+// tinham um respiro que o `.docx` não tem, e 29 linhas não cabiam na folha em
+// que o Word as põe. A última passa de uma folha: tem que se dividir.
+for (const { linhas, folhas } of [
+  { linhas: 29, folhas: 1 },
+  { linhas: 60, folhas: 2 },
+]) {
+  test(`tabela de ${linhas} linhas: cada linha sai uma vez, em ${folhas} folha(s)`, async ({
+    page,
+  }) => {
+    const documento = trabalho();
+    const tabela = novaTabela(2, linhas + 1);
+    tabela.legenda = "Tabela grande";
+    tabela.linhas.forEach((linha, i) => {
+      linha.celulas[0].content = [{ type: "text", text: i === 0 ? "Grupo" : `Item ${i}.` }];
+    });
+    documento.sections = [
+      {
+        id: "s1",
+        ordem: 0,
+        nivel: 1,
+        titulo: "Grande",
+        content: [tabela, { type: "paragraph", content: paragrafo("Depois.") }],
+      },
+    ];
+    await abrirDocumento(page, documento);
+    await abrirPrevia(page);
+
+    const porFolha = await page
+      .locator(".pagedjs_page")
+      .evaluateAll((todas) =>
+        todas.map((folha) =>
+          [...folha.querySelectorAll(".pv-tabela tbody tr")].map((tr) =>
+            (tr.textContent ?? "").trim(),
+          ),
+        ),
+      );
+    expect(porFolha.flat()).toEqual(Array.from({ length: linhas }, (_, i) => `Item ${i + 1}.`));
+    expect(porFolha.filter((itens) => itens.length > 0)).toHaveLength(folhas);
+    // Na mesma folha do título: a tabela não pula inteira para a seguinte.
+    const doTitulo = page
+      .locator(".pagedjs_page")
+      .filter({ has: page.locator("h1.pv-titulo", { hasText: "1 Grande" }) });
+    await expect(doTitulo.locator(".pv-tabela tbody tr").first()).toBeVisible();
+  });
+}

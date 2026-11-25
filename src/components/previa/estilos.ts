@@ -119,10 +119,11 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
   text-align: justify;
 }
 
-.pv-figura, .pv-tabela-bloco {
-  margin: 0;
-  break-inside: avoid;
-}
+.pv-figura, .pv-tabela-bloco { margin: 0; }
+.pv-figura { break-inside: avoid; }
+/* A tabela se divide entre as linhas, como no .docx, que não a prende numa
+   folha só. Com break-inside: avoid, o Paged.js desenhava duas vezes a tabela
+   que não cabia no resto da folha (8.8.5, 25/11/2026). */
 .pv-legenda, .pv-fonte {
   margin: 0;
   font-size: 10pt;
@@ -159,7 +160,7 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
   border-bottom: 1px solid #000;
 }
 .pv-tabela th, .pv-tabela td {
-  padding: 2pt 6pt;
+  padding: 0 6pt;
   text-align: center;
   text-indent: 0;
   vertical-align: top;
@@ -167,6 +168,11 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
   line-height: var(--pv-entrelinha-15);
   overflow-wrap: anywhere;
 }
+/* O respiro do .docx (RESPIRO, export/docx/table.ts): 7 pt só abaixo de um
+   traço, no alto do cabeçalho e na primeira linha de dados. As outras linhas
+   não têm espaço próprio: com 2 pt em cima e embaixo de cada célula, a tabela
+   crescia ~4 pt por linha em relação ao Word (8.8.5). */
+.pv-tabela thead tr:first-child > *, .pv-tabela tbody tr:first-child > * { padding-top: 7pt; }
 .pv-tabela th { font-weight: 700; }
 .pv-tabela .pv-fim-cabecalho { border-bottom: 1px solid #000; }
 .pv-tabela [rowspan] { vertical-align: middle; }
