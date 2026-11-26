@@ -2,15 +2,15 @@ import { Alert } from "@/components/ui/Alert";
 import { Icon } from "@/components/ui/Icon";
 import { Tooltip } from "@/components/ui/Tooltip";
 
-// Aviso de dados locais (passo 6.4.2, decisão §1.11): sem login, o trabalho
+// Aviso de dados locais (passo 6.4.2, decisão §1.11): sem a nuvem, o trabalho
 // vive no IndexedDB deste navegador. Limpar os dados do site, usar aba
 // anônima ou trocar de computador o apaga, e não há cópia em lugar nenhum.
 //
 // **Fixo, sem X** (decisão da usuária, 08/10/2026): um aviso dispensado uma
 // vez sumiria para sempre, e o risco continua o mesmo enquanto não houver
-// login. Por isso discreto: uma faixa na lista e um selo no editor. Sai
-// junto com o adaptador Firestore, quando o trabalho passar a ter cópia na
-// nuvem.
+// login. Por isso discreto: uma faixa na lista e um selo no editor. Com a
+// nuvem ativa (conta com e-mail confirmado, passo 9.7.2), não aparece: no
+// editor, o lugar é do `IndicadorNuvem`.
 
 // Na lista "Meus documentos", acima da tabela. Só aparece com trabalhos na
 // lista: o estado vazio mostra apenas a ação de criar (6.4.1).

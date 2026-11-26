@@ -13,7 +13,10 @@ import {
   CircleAlert,
   CircleCheckBig,
   CircleQuestionMark,
+  CloudAlert,
   CloudCheck,
+  CloudOff,
+  CloudUpload,
   Ellipsis,
   FileArchive,
   FileDown,
@@ -104,6 +107,10 @@ const icones = {
   "triangle-alert": TriangleAlert,
   loader: Loader,
   "cloud-check": CloudCheck,
+  // Situação do trabalho na nuvem (passo 9.7.2).
+  "cloud-upload": CloudUpload,
+  "cloud-off": CloudOff,
+  "cloud-alert": CloudAlert,
 
   // Documento e normas
   "file-text": FileText,

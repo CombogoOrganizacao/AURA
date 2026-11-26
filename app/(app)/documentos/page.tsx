@@ -10,7 +10,7 @@ import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/ui/Estad
 import { Icon } from "@/components/ui/Icon";
 import { novaSecao, novoDocumento } from "@/core/document/factory";
 import type { ResumoDocumento } from "@/core/persistence/types";
-import { usePersistencia } from "@/lib/persistence-provider";
+import { usePersistencia, useSincronia } from "@/lib/persistence-provider";
 
 // "Meus documentos" (passo 2B.8) — o que vivia em `app/page.tsx` antes da
 // landing (2B.6) tomar essa rota; a lógica de carregar/criar/repetir em
@@ -21,6 +21,7 @@ import { usePersistencia } from "@/lib/persistence-provider";
 // de criar: sem tabela, busca nem ordenação.
 export default function DocumentosPage() {
   const persistencia = usePersistencia();
+  const sincronia = useSincronia();
   const router = useRouter();
   const [documentos, setDocumentos] = useState<ResumoDocumento[] | null>(null);
   const [erroAoListar, setErroAoListar] = useState(false);
@@ -103,7 +104,8 @@ export default function DocumentosPage() {
         <EstadoVazio titulo="Nenhum documento ainda." />
       ) : (
         <>
-          <AvisoDadosLocais />
+          {/* Com a nuvem ativa, não é verdade (passo 9.7.2). */}
+          {!sincronia && <AvisoDadosLocais />}
           <TabelaDocumentos
             documentos={documentos}
             onExcluido={(id) =>

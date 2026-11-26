@@ -26,6 +26,9 @@ export const INTERVALO_SUBIDA_MS = 60_000;
 export const ESPERA_COTA_MS = 15 * 60_000;
 // Abrir um trabalho espera a nuvem até isto; depois, abre o do navegador.
 export const ESPERA_NUVEM_MS = 8_000;
+// Ao sair do editor, a última gravação chega logo depois do pedido de subir
+// (`useAutosave` grava o que esperava ao desmontar): ela também sobe já.
+export const JANELA_AO_SAIR_MS = 3_000;
 
 export const NOME_COPIA_DE_OUTRO = "Cópia de outro computador";
 export const NOME_COPIA_DESTE = "Cópia deste computador";
@@ -80,7 +83,8 @@ export interface Sincronia {
   situacao(id: string): SituacaoNuvem | null;
   // Avisado a cada mudança de situação. Devolve como parar.
   observar(avisar: (id: string, situacao: SituacaoNuvem) => void): () => void;
-  // Sobe já, sem esperar o minuto: ao sair do editor.
+  // Sobe já, sem esperar o minuto: ao sair do editor. A gravação que chegar
+  // logo em seguida também sobe já.
   subirAgora(id: string): Promise<void>;
   // A rede voltou: tenta de novo o que parou por ela ou pela cota.
   tentarDeNovo(): void;
@@ -133,6 +137,10 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
   const observadores = new Set<(id: string, situacao: SituacaoNuvem) => void>();
   const temporizadores = new Map<string, ReturnType<typeof setTimeout>>();
   const ultimaSubida = new Map<string, number>();
+  const pedidosAoSair = new Map<string, number>();
+  // Os que estão subindo agora. Abrir um deles não espera a subida: o que sobe
+  // é o que está no navegador.
+  const subindo = new Set<string>();
   // Duas filas por trabalho. A da nuvem: duas subidas juntas partiriam da mesma
   // base, e a segunda seria um conflito consigo mesma. A do estado: ler, mudar
   // e gravar sem perder uma mudança no meio. A do estado nunca espera a rede, e
@@ -201,9 +209,11 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
       ultimaSubida.set(id, Date.now());
       mudar(id, "enviando");
       let revisao: number;
+      subindo.add(id);
       try {
         revisao = await nuvem.salvarSobre(documento, estado.base);
       } catch (erro) {
+        subindo.delete(id);
         if (ehConflito(erro)) return divergiu(id, documento, estado.alterado);
         const situacao = situacaoDoErro(erro);
         mudar(id, situacao);
@@ -211,6 +221,7 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
         else if (situacao === "cota") armar(id, ESPERA_COTA_MS);
         return;
       }
+      subindo.delete(id);
       seguir(await mexer(id, (atual) => ({ ...atual, base: revisao, subido: estado.alterado })));
     });
   }
@@ -318,11 +329,18 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
       }));
       if (estado.conflito !== undefined) return;
       mudar(documento.id, "pendente");
-      agendar(documento.id);
+      const pedido = pedidosAoSair.get(documento.id);
+      if (pedido !== undefined && Date.now() - pedido < JANELA_AO_SAIR_MS) {
+        pedidosAoSair.delete(documento.id);
+        armar(documento.id, 0);
+      } else {
+        agendar(documento.id);
+      }
     },
 
     async carregarDocumento(id) {
       const daqui = await local.carregarDocumento(id);
+      if (daqui && subindo.has(id)) return daqui;
       let desistiu = false;
       const aberto = naFilaDaNuvem(id, () => abrir(id, daqui, () => desistiu));
       return new Promise((resolver) => {
@@ -363,6 +381,7 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
     },
 
     async subirAgora(id) {
+      pedidosAoSair.set(id, Date.now());
       desarmar(id);
       await subir(id);
     },

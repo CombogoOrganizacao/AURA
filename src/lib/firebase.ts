@@ -1,4 +1,5 @@
 import type { FirebaseApp } from "firebase/app";
+import type { Firestore } from "firebase/firestore";
 
 import { lerConfigFirebase, usaSimulador } from "@/core/nuvem/configFirebase";
 
@@ -29,4 +30,24 @@ export async function obterFirebase(): Promise<FirebaseApp | null> {
   }
   const { getApps, initializeApp } = await import("firebase/app");
   return getApps()[0] ?? initializeApp(leitura.config);
+}
+
+let firestore: Promise<Firestore> | null = null;
+
+// O banco da nuvem (passo 9.7.2). Uma vez por página; uma falha não fica
+// guardada. Sem cache no disco: quem guarda no navegador é o AURA, e o
+// adaptador sempre pergunta ao servidor (`persistence/firestore.ts`).
+export function obterFirestore(): Promise<Firestore> {
+  firestore ??= (async () => {
+    const app = await obterFirebase();
+    if (!app) throw new Error("O Firebase não está configurado.");
+    const sdk = await import("firebase/firestore");
+    const banco = sdk.initializeFirestore(app, { localCache: sdk.memoryLocalCache() });
+    if (nuvemNoSimulador) sdk.connectFirestoreEmulator(banco, "127.0.0.1", 8080);
+    return banco;
+  })().catch((erro: unknown) => {
+    firestore = null;
+    throw erro;
+  });
+  return firestore;
 }

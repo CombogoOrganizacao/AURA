@@ -65,7 +65,10 @@ async function montar(): Promise<ServicoConta> {
 
   return {
     observar: (avisar) =>
-      sdk.onAuthStateChanged(auth, (user) => avisar(user ? usuarioDe(user) : null)),
+      sdk.onAuthStateChanged(auth, async (user) => {
+        if (user?.emailVerified) await tokenComEmailConfirmado(user);
+        avisar(user ? usuarioDe(user) : null);
+      }),
 
     async entrar(email, senha, manterConectado) {
       // Desmarcado, a sessão acaba ao fechar o navegador: computador de
@@ -105,6 +108,19 @@ async function montar(): Promise<ServicoConta> {
       return usuarioDe(user);
     },
   };
+}
+
+// O e-mail foi confirmado em outro lugar (no celular) e a página recarregou: o
+// SDK já sabe, mas o token guardado ainda diz que não, e as regras do Firestore
+// leem o token. Sem renovar, a nuvem recusaria tudo por até uma hora.
+async function tokenComEmailConfirmado(user: User) {
+  try {
+    const { claims } = await user.getIdTokenResult();
+    if (claims.email_verified !== true) await user.getIdToken(true);
+  } catch (erro) {
+    // Sem rede: a sincronização diz "sem conexão", e tenta de novo depois.
+    console.error("Não foi possível renovar a sessão:", erro);
+  }
 }
 
 function avisarNoConsole(erro: unknown) {

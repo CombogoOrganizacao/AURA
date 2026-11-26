@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AppTopBar } from "@/components/app/AppTopBar";
 import { SeloDadosLocais } from "@/components/AvisoDadosLocais";
+import { IndicadorNuvem } from "@/components/conta/IndicadorNuvem";
 import { BotaoExportar } from "@/components/editor/BotaoExportar";
 import { BotaoPrevia } from "@/components/previa/BotaoPrevia";
 import { BotaoReimportar } from "@/components/editor/BotaoReimportar";
@@ -31,7 +32,7 @@ import type { AdaptadorPersistencia } from "@/core/persistence/types";
 import type { Achado } from "@/core/rules/compliance";
 import { resolveRules } from "@/core/rules/resolve";
 import type { Referencia } from "@/core/references/types";
-import { usePersistencia } from "@/lib/persistence-provider";
+import { usePersistencia, useSincronia } from "@/lib/persistence-provider";
 import { useAutosave, type StatusAutosave } from "@/lib/useAutosave";
 import { useConferencia } from "@/lib/useConferencia";
 import { useVersaoAutomatica } from "@/lib/useVersaoAutomatica";
@@ -202,6 +203,14 @@ function Carregado({
   const { status, salvarAgora } = useAutosave(documento, (atual) =>
     persistencia.salvarDocumento(atual),
   );
+  // Ao sair do editor, o trabalho sobe já, sem esperar o minuto (passo 9.7.2).
+  // Declarado depois do autosave: a gravação que ele faz ao desmontar chega logo
+  // em seguida e sobe junto (`JANELA_AO_SAIR_MS`).
+  const sincronia = useSincronia();
+  useEffect(() => {
+    if (!sincronia) return;
+    return () => void sincronia.subirAgora(documentoId);
+  }, [sincronia, documentoId]);
   // Os dois botões de exportar (barra superior e rodapé do inspetor) abrem a
   // janela dos três formatos (6.3.2), com o documento da tela, e gravam na
   // hora — ver `BotaoExportar.tsx`.
@@ -305,7 +314,13 @@ function Carregado({
         mode="editor"
         docTitle={documento.metadados.titulo}
         statusAutosave={TEXTO_STATUS[status]}
-        aviso={<SeloDadosLocais />}
+        aviso={
+          sincronia ? (
+            <IndicadorNuvem sincronia={sincronia} documentoId={documentoId} />
+          ) : (
+            <SeloDadosLocais />
+          )
+        }
         acoes={
           <div className="flex shrink-0 items-center gap-2">
             {/* A volta do Overleaf (6.2.4): o documento de agora vira versão. */}

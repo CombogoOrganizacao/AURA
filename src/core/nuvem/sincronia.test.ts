@@ -11,6 +11,7 @@ import {
   ESPERA_COTA_MS,
   ESPERA_NUVEM_MS,
   INTERVALO_SUBIDA_MS,
+  JANELA_AO_SAIR_MS,
   NOME_COPIA_DE_OUTRO,
   NOME_COPIA_DESTE,
   type EstadosSincronia,
@@ -172,6 +173,23 @@ describe("subir: local primeiro, no máximo uma vez por minuto", () => {
     // E não sobe de novo sem mudança.
     await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS * 3);
     expect(nuvem.chamadas.salvar).toBe(2);
+  });
+
+  it("a gravação que chega logo depois de subirAgora também sobe já; mais tarde, não", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    await sincronia.subirAgora(documento.id);
+    await vi.advanceTimersByTimeAsync(200);
+    await sincronia.adaptador.salvarDocumento(com(documento, "última tecla"));
+    await assentar();
+    expect(tituloNaNuvem(documento.id)).toBe("última tecla");
+
+    await sincronia.subirAgora(documento.id);
+    await vi.advanceTimersByTimeAsync(JANELA_AO_SAIR_MS);
+    await sincronia.adaptador.salvarDocumento(com(documento, "depois"));
+    await assentar();
+    expect(tituloNaNuvem(documento.id)).toBe("última tecla");
   });
 
   it("sem mudança, nada sobe", async () => {
@@ -425,6 +443,19 @@ describe("abrir um trabalho", () => {
     );
     await assentar();
     expect(tituloNaNuvem(documento.id)).toBe("antes");
+  });
+
+  it("abrir o que está subindo não espera a subida", async () => {
+    const documento = trabalho("novo");
+    const soltar = nuvem.travar();
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    expect(sincronia.situacao(documento.id)).toBe("enviando");
+    expect((await sincronia.adaptador.carregarDocumento(documento.id))?.metadados.titulo).toBe(
+      "novo",
+    );
+    expect(nuvem.chamadas.carregar).toBe(0);
+    soltar();
   });
 
   it("a nuvem demora: abre o daqui depois de esperar", async () => {

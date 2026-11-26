@@ -3,16 +3,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { nomeDoBanco } from "@/core/nuvem/bancoLocal";
-import { criarAdaptadorIndexedDB } from "@/core/persistence/indexeddb";
+import type { Sincronia } from "@/core/nuvem/sincronia";
 import type { AdaptadorPersistencia } from "@/core/persistence/types";
 
+import { abrirArmazenamento } from "./armazenamento";
 import { useSessao, type Sessao } from "./sessao-provider";
 
-// Única linha que decide qual adaptador está ativo. Trocar para o adaptador
-// Firestore (quando entrar, ver docs/aura-decisoes-e-pendencias.md §1.11) é
-// mudar esta linha — nenhum componente importa `indexeddb.ts` nem, depois,
-// `firestore.ts` direto; todos passam por `usePersistencia()`.
-const criarAdaptadorAtivo = criarAdaptadorIndexedDB;
+// Quem decide o adaptador é `abrirArmazenamento` (src/lib/armazenamento.ts):
+// o do navegador, ou ele com a sincronização por cima (passo 9.7.2). Nenhum
+// componente importa `indexeddb.ts` nem `firestore.ts` direto; todos passam
+// por `usePersistencia()`.
 
 // `undefined` = usado fora do provider (erro de uso). `null` = provider
 // montado, adaptador ainda abrindo (IndexedDB é assíncrono). Distinguir os
@@ -20,6 +20,7 @@ const criarAdaptadorAtivo = criarAdaptadorIndexedDB;
 // esquecido sem confundir isso com o estado normal de carregamento.
 const PersistenciaContext = createContext<AdaptadorPersistencia | null | undefined>(undefined);
 const NomeBancoContext = createContext<string | null>(null);
+const SincroniaContext = createContext<Sincronia | null>(null);
 
 // `null` enquanto não se sabe quem está: nenhum banco serve (passo 9.6).
 function bancoDaSessao(sessao: Sessao): string | null {
@@ -31,30 +32,59 @@ function bancoDaSessao(sessao: Sessao): string | null {
 export function PersistenciaProvider({ children }: { children: ReactNode }) {
   const { sessao } = useSessao();
   const nome = bancoDaSessao(sessao);
-  const [aberto, setAberto] = useState<{ nome: string; adaptador: AdaptadorPersistencia } | null>(
-    null,
-  );
+  // A nuvem só com o e-mail confirmado: sem ele, as regras recusam tudo.
+  const uid =
+    sessao.situacao === "dentro" && sessao.usuario.emailVerificado ? sessao.usuario.uid : null;
+  const chave = nome === null ? null : `${nome}|${uid ?? ""}`;
+  const [aberto, setAberto] = useState<{
+    chave: string;
+    adaptador: AdaptadorPersistencia;
+    sincronia: Sincronia | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (nome === null) return;
+    if (nome === null || chave === null) return;
     let cancelado = false;
+    let sincronia: Sincronia | null = null;
 
-    criarAdaptadorAtivo(nome).then((adaptador) => {
-      if (!cancelado) setAberto({ nome, adaptador });
+    abrirArmazenamento(nome, uid).then((armazenamento) => {
+      if (cancelado) {
+        armazenamento.sincronia?.encerrar();
+        return;
+      }
+      sincronia = armazenamento.sincronia;
+      setAberto({ chave, ...armazenamento });
     });
+
+    // A rede voltou: o que parou por ela tenta de novo.
+    const aoVoltarARede = () => sincronia?.tentarDeNovo();
+    window.addEventListener("online", aoVoltarARede);
 
     return () => {
       cancelado = true;
+      window.removeEventListener("online", aoVoltarARede);
+      // O que ficou pendente continua marcado no navegador e sobe da próxima vez.
+      sincronia?.encerrar();
     };
-  }, [nome]);
+  }, [nome, uid, chave]);
 
   // O de outra conta não serve nem enquanto o desta abre.
-  const adaptador = aberto !== null && aberto.nome === nome ? aberto.adaptador : null;
+  const atual = aberto !== null && aberto.chave === chave ? aberto : null;
   return (
     <NomeBancoContext.Provider value={nome}>
-      <PersistenciaContext.Provider value={adaptador}>{children}</PersistenciaContext.Provider>
+      <SincroniaContext.Provider value={atual?.sincronia ?? null}>
+        <PersistenciaContext.Provider value={atual?.adaptador ?? null}>
+          {children}
+        </PersistenciaContext.Provider>
+      </SincroniaContext.Provider>
     </NomeBancoContext.Provider>
   );
+}
+
+// A sincronização com a nuvem, ou `null` quando os trabalhos ficam só no
+// navegador (sem conta, sem e-mail confirmado, ou a nuvem não abriu).
+export function useSincronia(): Sincronia | null {
+  return useContext(SincroniaContext);
 }
 
 // De quem são os trabalhos da tela. Muda quando a conta muda (`PorConta.tsx`).
