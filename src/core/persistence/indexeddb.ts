@@ -1,4 +1,5 @@
 import type { Documento } from "../document/types";
+import type { EstadosSincronia, EstadoTrabalho } from "../nuvem/sincronia";
 import type { PresetInstituicao } from "../rules/types";
 import type {
   AdaptadorPersistencia,
@@ -9,14 +10,17 @@ import type {
 import { maisRecentePrimeiro } from "./versions";
 
 const NOME_BANCO_PADRAO = "aura";
-// 2 desde o passo 5.1.3 (loja `presets`), 3 desde o 6.1.2 (loja `imagens`).
-// `onupgradeneeded` cria só a loja que falta, então um banco antigo sobe sem
-// perder documento nem versão — há teste para isso em `indexeddb.test.ts`.
-const VERSAO_BANCO = 3;
+// 2 desde o passo 5.1.3 (loja `presets`), 3 desde o 6.1.2 (loja `imagens`), 4
+// desde o 9.7.1 (loja `nuvem`). `onupgradeneeded` cria só a loja que falta,
+// então um banco antigo sobe sem perder documento nem versão — há teste para
+// isso em `indexeddb.test.ts`.
+const VERSAO_BANCO = 4;
 const LOJA_DOCUMENTOS = "documentos";
 const LOJA_VERSOES = "versoes";
 const LOJA_PRESETS = "presets";
 const LOJA_IMAGENS = "imagens";
+// O que a sincronização sabe de cada trabalho (`nuvem/sincronia.ts`).
+const LOJA_NUVEM = "nuvem";
 const INDICE_VERSOES_POR_DOCUMENTO = "documentoId";
 const INDICE_IMAGENS_POR_DOCUMENTO = "documentoId";
 
@@ -60,6 +64,9 @@ function abrirBanco(nomeBanco: string): Promise<IDBDatabase> {
       if (!banco.objectStoreNames.contains(LOJA_IMAGENS)) {
         const lojaImagens = banco.createObjectStore(LOJA_IMAGENS, { keyPath: "id" });
         lojaImagens.createIndex(INDICE_IMAGENS_POR_DOCUMENTO, "documentoId");
+      }
+      if (!banco.objectStoreNames.contains(LOJA_NUVEM)) {
+        banco.createObjectStore(LOJA_NUVEM, { keyPath: "id" });
       }
     };
     requisicao.onsuccess = () => resolve(requisicao.result);
@@ -203,4 +210,31 @@ export async function criarAdaptadorIndexedDB(
 
 function resumir({ id, criadoEm, nome, automatica }: RegistroVersao): ResumoVersao {
   return { id, criadoEm, nome, automatica };
+}
+
+// O estado da sincronização de cada trabalho, no mesmo banco que ele (passo
+// 9.7.1): uma conta, um banco (`nuvem/bancoLocal.ts`).
+export async function criarEstadosIndexedDB(
+  nomeBanco: string = NOME_BANCO_PADRAO,
+): Promise<EstadosSincronia> {
+  const banco = await abrirBanco(nomeBanco);
+  const loja = (modo: IDBTransactionMode) =>
+    banco.transaction(LOJA_NUVEM, modo).objectStore(LOJA_NUVEM);
+
+  return {
+    async ler(id) {
+      return (await promisificar<EstadoTrabalho | undefined>(loja("readonly").get(id))) ?? null;
+    },
+    async gravar(estado) {
+      const copia = { ...estado };
+      if (copia.conflito === undefined) delete copia.conflito;
+      await promisificar(loja("readwrite").put(copia));
+    },
+    async excluir(id) {
+      await promisificar(loja("readwrite").delete(id));
+    },
+    listar() {
+      return promisificar<EstadoTrabalho[]>(loja("readonly").getAll());
+    },
+  };
 }

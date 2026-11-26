@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { novoDocumento } from "../document/factory";
 import { executarSuiteDeContrato } from "./__tests__/contract";
-import { criarAdaptadorIndexedDB } from "./indexeddb";
+import { criarAdaptadorIndexedDB, criarEstadosIndexedDB } from "./indexeddb";
 
 // Cada chamada usa um nome de banco novo — a suíte de contrato roda vários
 // `it()` no mesmo processo, e um nome fixo faria um teste ver o que o
@@ -118,5 +118,62 @@ describe("adaptador IndexedDB — migração da versão 1 para a 2 (passo 5.1.3)
     expect(await adaptador.listarPresets()).toEqual([]);
     await adaptador.salvarPreset({ id: "p1", nome: "Universidade X", regras: {} });
     expect(await adaptador.listarPresets()).toHaveLength(1);
+  });
+});
+
+describe("estados da sincronização no IndexedDB (passo 9.7.1)", () => {
+  it("grava, lê, lista e exclui; sem conflito, o campo não fica", async () => {
+    const estados = await criarEstadosIndexedDB(`teste-estados-${crypto.randomUUID()}`);
+    expect(await estados.ler("a")).toBeNull();
+    await estados.gravar({ id: "a", base: 1, alterado: 2, subido: 1, conflito: 3 });
+    await estados.gravar({ id: "b", base: 0, alterado: 1, subido: 0, conflito: undefined });
+    expect(await estados.ler("a")).toEqual({
+      id: "a",
+      base: 1,
+      alterado: 2,
+      subido: 1,
+      conflito: 3,
+    });
+    expect(await estados.ler("b")).not.toHaveProperty("conflito");
+    expect((await estados.listar()).map((estado) => estado.id).sort()).toEqual(["a", "b"]);
+    await estados.excluir("a");
+    expect(await estados.ler("a")).toBeNull();
+  });
+
+  it("o banco da versão 3 sobe para a 4 sem perder os documentos", async () => {
+    const nomeBanco = `teste-migracao-v4-${crypto.randomUUID()}`;
+    const documento = novoDocumento();
+    await new Promise<void>((resolve, reject) => {
+      const requisicao = indexedDB.open(nomeBanco, 3);
+      requisicao.onupgradeneeded = () => {
+        const banco = requisicao.result;
+        banco.createObjectStore("documentos", { keyPath: "id" });
+        banco
+          .createObjectStore("versoes", { keyPath: "id" })
+          .createIndex("documentoId", "documentoId");
+        banco.createObjectStore("presets", { keyPath: "id" });
+        banco
+          .createObjectStore("imagens", { keyPath: "id" })
+          .createIndex("documentoId", "documentoId");
+      };
+      requisicao.onsuccess = () => {
+        const banco = requisicao.result;
+        const transacao = banco.transaction("documentos", "readwrite");
+        transacao
+          .objectStore("documentos")
+          .put({ id: documento.id, documento, atualizadoEm: new Date() });
+        transacao.oncomplete = () => {
+          banco.close();
+          resolve();
+        };
+        transacao.onerror = () => reject(transacao.error as Error);
+      };
+      requisicao.onerror = () => reject(requisicao.error as Error);
+    });
+
+    const estados = await criarEstadosIndexedDB(nomeBanco);
+    await estados.gravar({ id: documento.id, base: 0, alterado: 1, subido: 0 });
+    const adaptador = await criarAdaptadorIndexedDB(nomeBanco);
+    expect(await adaptador.carregarDocumento(documento.id)).toEqual(documento);
   });
 });
