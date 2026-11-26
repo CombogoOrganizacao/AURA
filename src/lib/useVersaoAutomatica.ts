@@ -22,6 +22,11 @@ export interface EstadoHistorico {
   // Troca o documento aberto por `novo` (reimportação do `.tex`, passo
   // 6.2.4), com o texto de agora guardado como a versão `nomeDoAnterior`.
   substituir: (novo: Documento, nomeDoAnterior: string) => Promise<void>;
+  // Mostra `novo`, já gravado por quem chama (o conflito da nuvem, 9.7.4).
+  trocarNaTela: (novo: Documento) => Promise<void>;
+  // Lê de novo a lista: uma versão foi gravada por fora da tela (a cópia de
+  // outro computador, no conflito da nuvem).
+  recarregar: () => Promise<void>;
 }
 
 // Histórico de versões do documento aberto (passo 5.3.2). A regra de quando
@@ -128,5 +133,17 @@ export function useVersaoAutomatica(
     [persistencia, trocarNaTela],
   );
 
-  return { versoes, falhouAutomatica, salvarNomeada, restaurar, substituir };
+  const recarregar = useCallback(async () => {
+    setVersoes(await persistencia.listarVersoes(documentoId));
+  }, [persistencia, documentoId]);
+
+  return {
+    versoes,
+    falhouAutomatica,
+    salvarNomeada,
+    restaurar,
+    substituir,
+    trocarNaTela,
+    recarregar,
+  };
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AppTopBar } from "@/components/app/AppTopBar";
 import { SeloDadosLocais } from "@/components/AvisoDadosLocais";
+import { AvisoConflito } from "@/components/conta/AvisoConflito";
 import { IndicadorNuvem } from "@/components/conta/IndicadorNuvem";
 import { BotaoExportar } from "@/components/editor/BotaoExportar";
 import { BotaoPrevia } from "@/components/previa/BotaoPrevia";
@@ -334,6 +335,15 @@ function Carregado({
           </div>
         }
       />
+      {sincronia && (
+        <AvisoConflito
+          sincronia={sincronia}
+          documentoId={documentoId}
+          salvarAgora={salvarAgora}
+          trocarNaTela={historico.trocarNaTela}
+          aoAparecer={historico.recarregar}
+        />
+      )}
       {/* As figuras enviam e carregam imagens por aqui (6.1.2). */}
       <ProvedorImagens documentoId={documentoId} persistencia={persistencia}>
         <LayoutEdicao
