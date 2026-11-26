@@ -228,6 +228,7 @@ export async function criarEstadosIndexedDB(
     async gravar(estado) {
       const copia = { ...estado };
       if (copia.conflito === undefined) delete copia.conflito;
+      if (!copia.excluido) delete copia.excluido;
       await promisificar(loja("readwrite").put(copia));
     },
     async excluir(id) {

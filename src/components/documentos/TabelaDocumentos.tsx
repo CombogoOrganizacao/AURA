@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
+import { IndicadorNuvem } from "@/components/conta/IndicadorNuvem";
 import { AcoesDocumento } from "@/components/documentos/AcoesDocumento";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Tabs } from "@/components/ui/Tabs";
 import type { ResumoDocumento } from "@/core/persistence/types";
+import { useSincronia } from "@/lib/persistence-provider";
 
 type Ordenacao = "recentes" | "nome";
 
@@ -36,6 +38,7 @@ interface TabelaDocumentosProps {
 // chegar nelas pelo teclado (`group-focus-within`), e ficam sempre à vista
 // em tela estreita, onde não há hover.
 export function TabelaDocumentos({ documentos, onExcluido, onRenomeado }: TabelaDocumentosProps) {
+  const sincronia = useSincronia();
   const [busca, setBusca] = useState("");
   const [ordenacao, setOrdenacao] = useState<Ordenacao>("recentes");
 
@@ -95,15 +98,21 @@ export function TabelaDocumentos({ documentos, onExcluido, onRenomeado }: Tabela
                 ].join(" ")}
               >
                 <td className="px-4 py-3">
-                  <Link
-                    href={`/documento/${documento.id}`}
-                    className="flex items-center gap-2.5 font-serif text-md text-body no-underline hover:text-bordo-700"
-                  >
-                    <span className="flex text-bordo-600">
-                      <Icon name="file-text" size={17} />
-                    </span>
-                    {documento.titulo || "Documento sem título"}
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/documento/${documento.id}`}
+                      className="flex items-center gap-2.5 font-serif text-md text-body no-underline hover:text-bordo-700"
+                    >
+                      <span className="flex text-bordo-600">
+                        <Icon name="file-text" size={17} />
+                      </span>
+                      {documento.titulo || "Documento sem título"}
+                    </Link>
+                    {/* Fora do link: a dica abre no foco sem levar ao trabalho. */}
+                    {sincronia && (
+                      <IndicadorNuvem sincronia={sincronia} documentoId={documento.id} compacto />
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3 font-sans text-xs whitespace-nowrap text-muted">
                   {documento.atualizadoEm.toLocaleDateString("pt-BR")}

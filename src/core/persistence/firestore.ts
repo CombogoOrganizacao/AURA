@@ -59,6 +59,9 @@ export interface AdaptadorFirestore extends AdaptadorPersistencia {
   // Grava se a nuvem ainda está na revisão `base` (0: ainda não existe lá), e
   // devolve a nova. Senão, `ErroNuvem` de conflito, e nada é gravado.
   salvarSobre(documento: Documento, base: number): Promise<number>;
+  // Exclui se a nuvem ainda está na revisão `base`: uma mudança feita em outro
+  // computador depois disso não é apagada (conflito, e nada sai).
+  excluirSobre(id: string, base: number): Promise<void>;
 }
 
 // O registro diz quantas partes tem; o número vem da rede e comanda quantas
@@ -202,10 +205,39 @@ export function criarAdaptadorFirestore(banco: Firestore, uid: string): Adaptado
     });
   }
 
+  // Versões e imagens de um trabalho, uma a uma.
+  async function apagarFilhos(id: string) {
+    for (const filhos of [versoesDe(id), imagensDe(id)]) {
+      const lidos = await tentar(() => getDocsFromServer(filhos));
+      for (const filho of lidos.docs) {
+        await transacao(async (t) => {
+          apagarComPartes(t, filho.ref, quantasPartes(filho.data()));
+        });
+      }
+    }
+  }
+
+  // O registro sai primeiro, conferido, e o resto depois. Interrompida, a lista
+  // já não o mostra, e repetir termina a limpeza: sem o registro, só os filhos.
+  // Se outro computador o gravou de novo no meio, o registro dele tem outra
+  // revisão, e nada dele é apagado.
+  async function excluirSobre(id: string, base: number) {
+    const ref = refDocumento(id);
+    await transacao(async (t) => {
+      const registro = (await t.get(ref)).data();
+      if (!registro) return;
+      if (registro.revisao !== base) throw new ErroNuvem("conflito");
+      apagarComPartes(t, ref, quantasPartes(registro));
+    });
+    revisoes.delete(id);
+    await apagarFilhos(id);
+  }
+
   return {
     carregarDaNuvem,
     salvarSobre,
     listarDaNuvem,
+    excluirSobre,
 
     async salvarDocumento(documento) {
       await salvarSobre(documento, revisoes.get(documento.id) ?? 0);
@@ -288,14 +320,7 @@ export function criarAdaptadorFirestore(banco: Firestore, uid: string): Adaptado
     // no meio, ele continua na lista, e excluir de novo termina o serviço. Ao
     // contrário, o resto ficaria ocupando espaço sem ninguém o alcançar.
     async excluirDocumento(id) {
-      for (const filhos of [versoesDe(id), imagensDe(id)]) {
-        const lidos = await tentar(() => getDocsFromServer(filhos));
-        for (const filho of lidos.docs) {
-          await transacao(async (t) => {
-            apagarComPartes(t, filho.ref, quantasPartes(filho.data()));
-          });
-        }
-      }
+      await apagarFilhos(id);
       const ref = refDocumento(id);
       await transacao(async (t) => {
         const registro = (await t.get(ref)).data();

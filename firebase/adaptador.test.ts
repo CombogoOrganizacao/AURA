@@ -345,6 +345,46 @@ describe("excluir não deixa nada para trás", () => {
     expect(await caminhosGravados("ana")).toEqual([]);
   });
 
+  it("excluirSobre: só na revisão conhecida, e não apaga a mudança de outro computador", async () => {
+    const documento = novoDocumento();
+    orfaosAProcurar = [documento.id];
+    const aqui = computador();
+    const base = await aqui.salvarSobre(documento, 0);
+    await aqui.salvarVersao(documento);
+    await aqui.salvarImagem(imagem(documento.id, 1000));
+
+    const la = computador();
+    await la.carregarDocumento(documento.id);
+    await la.salvarDocumento(comTexto(documento, "mudou lá"));
+    await expect(aqui.excluirSobre(documento.id, base)).rejects.toMatchObject({
+      codigo: "conflito",
+    });
+    expect((await la.carregarDocumento(documento.id))?.sections[0].content).toBeTruthy();
+    expect((await caminhosGravados("ana")).length).toBeGreaterThan(4);
+
+    await aqui.excluirSobre(documento.id, base + 1);
+    expect(await caminhosGravados("ana")).toEqual([]);
+  });
+
+  it("excluirSobre interrompido: a lista já não o mostra, e repetir termina", async () => {
+    const documento = novoDocumento();
+    orfaosAProcurar = [documento.id];
+    const db = banco("ana");
+    const aqui = criarAdaptadorFirestore(db, "ana");
+    const base = await aqui.salvarSobre(documento, 0);
+    await aqui.salvarVersao(documento);
+    // Só o registro some; os filhos ficam, como se a rede caísse logo depois.
+    await ambiente.withSecurityRulesDisabled(async (contexto) => {
+      const semRegras = contexto.firestore() as unknown as Firestore;
+      const { deleteDoc } = await import("firebase/firestore");
+      await deleteDoc(doc(semRegras, `users/ana/documents/${documento.id}/parts/0`));
+      await deleteDoc(doc(semRegras, `users/ana/documents/${documento.id}`));
+    });
+    expect(await computador().listarDocumentos()).toEqual([]);
+    await aqui.excluirSobre(documento.id, base);
+    expect(await caminhosGravados("ana")).toEqual([]);
+  });
+
   it("a retenção de versões apaga também as partes", async () => {
     const documento = novoDocumento();
     const pc = computador();

@@ -25,7 +25,7 @@ function criarNuvemFalsa() {
   const guardados = new Map<string, { documento: Documento; revisao: number }>();
   let falha: CodigoErroNuvem | null = null;
   let travada: Promise<void> | null = null;
-  const chamadas = { salvar: 0, carregar: 0 };
+  const chamadas = { salvar: 0, carregar: 0, listar: 0, excluir: 0 };
   const copia = (documento: Documento) => structuredClone(documento);
 
   return {
@@ -54,6 +54,26 @@ function criarNuvemFalsa() {
       if (falha) throw new ErroNuvem(falha);
       const guardado = guardados.get(id);
       return guardado ? { documento: copia(guardado.documento), revisao: guardado.revisao } : null;
+    },
+    async listarDaNuvem() {
+      chamadas.listar++;
+      if (travada) await travada;
+      if (falha) throw new ErroNuvem(falha);
+      return [...guardados.entries()].map(([id, { documento, revisao }]) => ({
+        id,
+        titulo: documento.metadados.titulo,
+        atualizadoEm: new Date(),
+        revisao,
+      }));
+    },
+    async excluirSobre(id: string, base: number) {
+      chamadas.excluir++;
+      if (travada) await travada;
+      if (falha) throw new ErroNuvem(falha);
+      const guardado = guardados.get(id);
+      if (!guardado) return;
+      if (guardado.revisao !== base) throw new ErroNuvem("conflito");
+      guardados.delete(id);
     },
     async salvarSobre(documento: Documento, base: number) {
       chamadas.salvar++;
@@ -190,6 +210,17 @@ describe("subir: local primeiro, no máximo uma vez por minuto", () => {
     await sincronia.adaptador.salvarDocumento(com(documento, "depois"));
     await assentar();
     expect(tituloNaNuvem(documento.id)).toBe("última tecla");
+  });
+
+  it("gravar o mesmo texto de novo (o editor, ao abrir) não sobe", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS);
+    await sincronia.adaptador.salvarDocumento(structuredClone(documento));
+    await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS * 2);
+    expect(nuvem.chamadas.salvar).toBe(1);
+    expect(sincronia.situacao(documento.id)).toBe("em-dia");
   });
 
   it("sem mudança, nada sobe", async () => {
@@ -610,7 +641,7 @@ describe("os casos menos comuns", () => {
     soltar();
     await subidas;
     await assentar();
-    expect(nuvem.chamadas).toEqual({ salvar: 1, carregar: 0 });
+    expect(nuvem.chamadas).toMatchObject({ salvar: 1, carregar: 0 });
     expect(sincronia.situacao(documento.id)).toBe("em-dia");
   });
 
@@ -624,12 +655,214 @@ describe("os casos menos comuns", () => {
   });
 });
 
-it("excluir tira o trabalho e o que se sabia dele", async () => {
-  const documento = trabalho("v1");
-  await sincronia.adaptador.salvarDocumento(documento);
-  await sincronia.adaptador.excluirDocumento(documento.id);
-  await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS);
-  expect(await local.carregarDocumento(documento.id)).toBeNull();
-  expect(await estados.ler(documento.id)).toBeNull();
-  expect(sincronia.situacao(documento.id)).toBeNull();
+const titulos = async () =>
+  (await sincronia.adaptador.listarDocumentos()).map((resumo) => resumo.titulo).sort();
+
+describe("a lista junta os daqui e os da nuvem", () => {
+  it("o de outro computador aparece, e abrir o baixa", async () => {
+    await sincronia.adaptador.salvarDocumento(trabalho("daqui"));
+    await assentar();
+    const deLa = trabalho("de lá");
+    nuvem.deOutroComputador(deLa);
+    expect(await titulos()).toEqual(["daqui", "de lá"]);
+    expect(await local.carregarDocumento(deLa.id)).toBeNull();
+    expect((await sincronia.adaptador.carregarDocumento(deLa.id))?.metadados.titulo).toBe("de lá");
+  });
+
+  it("sem a nuvem, os daqui", async () => {
+    await sincronia.adaptador.salvarDocumento(trabalho("daqui"));
+    await assentar();
+    nuvem.deOutroComputador(trabalho("de lá"));
+    nuvem.falharCom("sem-rede");
+    expect(await titulos()).toEqual(["daqui"]);
+  });
+
+  it("a nuvem à frente e o daqui parado: a lista mostra o título de lá", async () => {
+    const documento = trabalho("antigo");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.deOutroComputador(com(documento, "renomeado lá"));
+    expect(await titulos()).toEqual(["renomeado lá"]);
+  });
+
+  it("gravado antes de a nuvem valer: listar já o faz subir", async () => {
+    await local.salvarDocumento(trabalho("antes"));
+    expect(await titulos()).toEqual(["antes"]);
+    await assentar();
+    expect(nuvem.chamadas.salvar).toBe(1);
+  });
+});
+
+describe("excluir vale nos dois", () => {
+  it("excluído aqui sai da nuvem, e o que se sabia dele também", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    expect(nuvem.lido(documento.id)).toBeUndefined();
+    expect(await local.carregarDocumento(documento.id)).toBeNull();
+    expect(await estados.ler(documento.id)).toBeNull();
+    expect(sincronia.situacao(documento.id)).toBeNull();
+    expect(await titulos()).toEqual([]);
+  });
+
+  it("nunca subiu: só sai daqui, sem perguntar à nuvem", async () => {
+    nuvem.falharCom("sem-rede");
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.falharCom(null);
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    expect(nuvem.chamadas.excluir).toBe(0);
+    expect(await estados.ler(documento.id)).toBeNull();
+  });
+
+  it("sem rede: fica marcado, some da lista, não volta ao abrir, e termina depois", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.falharCom("sem-rede");
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    expect((await estados.ler(documento.id))?.excluido).toBe(true);
+    expect(nuvem.lido(documento.id)).toBeDefined();
+
+    nuvem.falharCom(null);
+    expect(await sincronia.adaptador.carregarDocumento(documento.id)).toBeNull();
+    expect(await local.carregarDocumento(documento.id)).toBeNull();
+    // A lista não o mostra, mesmo com a nuvem ainda o tendo.
+    nuvem.falharCom(null);
+    const listar = nuvem.listarDaNuvem.bind(nuvem);
+    const excluir = nuvem.excluirSobre.bind(nuvem);
+    nuvem.excluirSobre = async () => {
+      throw new ErroNuvem("sem-rede");
+    };
+    expect((await listar()).map((resumo) => resumo.id)).toContain(documento.id);
+    expect(await titulos()).toEqual([]);
+    nuvem.excluirSobre = excluir;
+  });
+
+  it("sem rede: retomar termina a exclusão", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.falharCom("sem-rede");
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    sincronia.encerrar();
+
+    nuvem.falharCom(null);
+    iniciar();
+    await sincronia.retomar();
+    await assentar();
+    expect(nuvem.lido(documento.id)).toBeUndefined();
+    expect(await estados.ler(documento.id)).toBeNull();
+  });
+
+  it("sem rede: tentarDeNovo termina a exclusão", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.falharCom("sem-rede");
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    nuvem.falharCom(null);
+    sincronia.tentarDeNovo();
+    await assentar();
+    expect(nuvem.lido(documento.id)).toBeUndefined();
+  });
+
+  it("sem rede: abrir a lista, com a rede de volta, termina a exclusão", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.falharCom("sem-rede");
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    nuvem.falharCom(null);
+    await titulos();
+    await assentar();
+    expect(nuvem.lido(documento.id)).toBeUndefined();
+  });
+
+  it("trazido de volta enquanto a exclusão esperava a fila: a nuvem não o apaga", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    const soltar = nuvem.travar();
+    await sincronia.adaptador.salvarDocumento(com(documento, "v2"));
+    const subindo = sincronia.subirAgora(documento.id);
+    await assentar();
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await sincronia.adaptador.salvarDocumento(com(documento, "de volta"));
+    soltar();
+    await subindo;
+    await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS);
+    await assentar();
+    expect(nuvem.chamadas.excluir).toBe(0);
+    expect(tituloNaNuvem(documento.id)).toBe("de volta");
+  });
+
+  it("excluído aqui, mas mudado lá depois: lá continua, e volta à lista daqui", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.deOutroComputador(com(documento, "mudou lá"));
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await assentar();
+    expect(nuvem.lido(documento.id)?.documento.metadados.titulo).toBe("mudou lá");
+    expect(await estados.ler(documento.id)).toBeNull();
+    expect(await titulos()).toEqual(["mudou lá"]);
+  });
+
+  it("excluído lá: sai daqui ao listar", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.apagar(documento.id);
+    expect(await titulos()).toEqual([]);
+    expect(await local.carregarDocumento(documento.id)).toBeNull();
+    expect(await estados.ler(documento.id)).toBeNull();
+  });
+
+  it("excluído lá, mas mudado aqui: fica, e sobe de novo", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.apagar(documento.id);
+    await sincronia.adaptador.salvarDocumento(com(documento, "mudou aqui"));
+    expect(await titulos()).toEqual(["mudou aqui"]);
+    await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS);
+    await assentar();
+    expect(tituloNaNuvem(documento.id)).toBe("mudou aqui");
+  });
+
+  it("excluído aqui enquanto subia pela primeira vez: a cópia que chegou sai", async () => {
+    const documento = trabalho("novo");
+    const soltar = nuvem.travar();
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    soltar();
+    await assentar();
+    await assentar();
+    expect(nuvem.lido(documento.id)).toBeUndefined();
+    expect(await estados.ler(documento.id)).toBeNull();
+  });
+
+  it("gravar o que foi excluído (o editor aberto em outra aba) o traz de volta", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await assentar();
+    nuvem.falharCom("sem-rede");
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    await sincronia.adaptador.salvarDocumento(com(documento, "ainda escrevendo"));
+    nuvem.falharCom(null);
+    await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS);
+    await assentar();
+    expect(tituloNaNuvem(documento.id)).toBe("ainda escrevendo");
+    expect(await titulos()).toEqual(["ainda escrevendo"]);
+  });
 });

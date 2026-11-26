@@ -66,9 +66,12 @@ const TEXTOS: Record<
 export function IndicadorNuvem({
   sincronia,
   documentoId,
+  compacto = false,
 }: {
   sincronia: Sincronia;
   documentoId: string;
+  /** Só o ícone, com o texto para o leitor de tela: uma linha da lista. */
+  compacto?: boolean;
 }) {
   const [situacao, setSituacao] = useState(() => sincronia.situacao(documentoId));
 
@@ -92,7 +95,7 @@ export function IndicadorNuvem({
       >
         <Icon name={icone} size={13} />
         {/* Abaixo de 1024 px só o ícone, como o selo que este substitui. */}
-        <span className="sr-only lg:not-sr-only">{texto}</span>
+        <span className={compacto ? "sr-only" : "sr-only lg:not-sr-only"}>{texto}</span>
       </span>
     </Tooltip>
   );

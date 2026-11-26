@@ -1,6 +1,6 @@
 import type { Documento } from "../document/types";
-import type { DocumentoDaNuvem } from "../persistence/firestore";
-import type { AdaptadorPersistencia } from "../persistence/types";
+import type { DocumentoDaNuvem, ResumoDaNuvem } from "../persistence/firestore";
+import type { AdaptadorPersistencia, ResumoDocumento } from "../persistence/types";
 import { registrarVersao, substituirDocumento } from "../persistence/versions";
 import { ErroNuvem } from "./erros";
 
@@ -45,6 +45,8 @@ export interface EstadoTrabalho {
   subido: number;
   // A revisão da nuvem que divergiu, à espera da escolha do usuário.
   conflito?: number;
+  // Excluído aqui; falta excluir na nuvem, se ela ainda estiver em `base`.
+  excluido?: boolean;
 }
 
 export interface EstadosSincronia {
@@ -58,6 +60,8 @@ export interface EstadosSincronia {
 export interface NuvemDeTrabalhos {
   carregarDaNuvem(id: string): Promise<DocumentoDaNuvem | null>;
   salvarSobre(documento: Documento, base: number): Promise<number>;
+  listarDaNuvem(): Promise<ResumoDaNuvem[]>;
+  excluirSobre(id: string, base: number): Promise<void>;
 }
 
 // O que a tela mostra de um trabalho.
@@ -88,7 +92,8 @@ export interface Sincronia {
   subirAgora(id: string): Promise<void>;
   // A rede voltou: tenta de novo o que parou por ela ou pela cota.
   tentarDeNovo(): void;
-  // Sobe o que ficou pendente de outra vez que o AURA foi aberto.
+  // Sobe o que ficou pendente de outra vez que o AURA foi aberto, e termina as
+  // exclusões que não chegaram à nuvem.
   retomar(): Promise<void>;
   // Conflito: fica o trabalho daqui. O de lá já está no histórico.
   manterEste(id: string): Promise<void>;
@@ -105,7 +110,7 @@ interface OpcoesSincronia {
 }
 
 const igual = (a: Documento, b: Documento) => JSON.stringify(a) === JSON.stringify(b);
-const pendente = (estado: EstadoTrabalho) => estado.alterado > estado.subido;
+const pendente = (estado: EstadoTrabalho) => !estado.excluido && estado.alterado > estado.subido;
 const novo = (id: string): EstadoTrabalho => ({ id, base: 0, alterado: 0, subido: 0 });
 
 function situacaoDoErro(erro: unknown): SituacaoNuvem {
@@ -115,6 +120,23 @@ function situacaoDoErro(erro: unknown): SituacaoNuvem {
     if (erro.codigo === "sem-acesso") return "sem-acesso";
   }
   return "erro";
+}
+
+// Desiste de esperar a nuvem depois de `ms`, como se ela estivesse fora do ar.
+function esperar<T>(promessa: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolver, recusar) => {
+    const temporizador = setTimeout(() => recusar(new ErroNuvem("sem-rede")), ms);
+    promessa.then(
+      (valor) => {
+        clearTimeout(temporizador);
+        resolver(valor);
+      },
+      (erro: unknown) => {
+        clearTimeout(temporizador);
+        recusar(erro);
+      },
+    );
+  });
 }
 
 const ehConflito = (erro: unknown) => erro instanceof ErroNuvem && erro.codigo === "conflito";
@@ -222,7 +244,51 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
         return;
       }
       subindo.delete(id);
+      if (!(await local.carregarDocumento(id))) {
+        // Excluído aqui enquanto subia: a cópia que acabou de chegar à nuvem sai.
+        await mexer(id, (atual) => ({ ...atual, base: revisao, excluido: true }));
+        void excluirNaNuvem(id);
+        return;
+      }
       seguir(await mexer(id, (atual) => ({ ...atual, base: revisao, subido: estado.alterado })));
+    });
+  }
+
+  // Termina uma exclusão feita aqui. Sem rede, fica marcada, e `retomar`, a
+  // lista e a volta da rede tentam de novo.
+  function excluirNaNuvem(id: string): Promise<void> {
+    return naFilaDaNuvem(id, async () => {
+      if (encerrada) return;
+      const estado = await estados.ler(id);
+      if (!estado?.excluido) return;
+      try {
+        await nuvem.excluirSobre(id, estado.base);
+      } catch (erro) {
+        // Mudou em outro computador depois: lá ele continua, e volta à lista
+        // daqui como trabalho da nuvem. Excluir o que outro mudou seria perder.
+        if (!ehConflito(erro)) return;
+      }
+      await naFilaDoEstado(id, async () => {
+        if ((await estados.ler(id))?.excluido) await estados.excluir(id);
+      });
+    });
+  }
+
+  // Excluído em outro computador: a nuvem não o tem mais, e aqui ele não mudou
+  // depois da última vez que esteve lá. Conferido de novo na fila, porque a
+  // lista da nuvem pode ter chegado depois de uma gravação.
+  function excluidoLa(id: string, base: number): Promise<boolean> {
+    return naFilaDaNuvem(id, async () => {
+      const estado = await estados.ler(id);
+      if (!estado || estado.base !== base || pendente(estado) || estado.conflito !== undefined) {
+        return false;
+      }
+      if (estado.excluido) return false;
+      desarmar(id);
+      await local.excluirDocumento(id);
+      await naFilaDoEstado(id, () => estados.excluir(id));
+      situacoes.delete(id);
+      return true;
     });
   }
 
@@ -269,6 +335,8 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
     desistiu: () => boolean,
   ): Promise<Documento | null> {
     let estado = await estados.ler(id);
+    // Excluído aqui: não volta da nuvem por ter sido aberto.
+    if (estado?.excluido) return daqui;
     if (!estado) {
       // Gravado antes de a nuvem valer (e-mail ainda não confirmado, por
       // exemplo): é pendente, como novo.
@@ -322,9 +390,17 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
     ...local,
 
     async salvarDocumento(documento) {
+      // O mesmo texto de novo não é mudança. O editor grava ao abrir um trabalho
+      // sem ter mudado nada, e cada abertura viraria uma subida: escrita gasta
+      // da cota, e um conflito falso com quem estiver escrevendo em outro lugar.
+      const antes = await local.carregarDocumento(documento.id);
       await local.salvarDocumento(documento);
+      if (antes && igual(antes, documento)) return;
+      // Gravar o que tinha sido excluído (o editor aberto em outra aba) o traz
+      // de volta: o texto vale mais que a exclusão.
       const estado = await mexer(documento.id, (atual) => ({
         ...atual,
+        excluido: undefined,
         alterado: atual.alterado + 1,
       }));
       if (estado.conflito !== undefined) return;
@@ -363,11 +439,70 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
       });
     },
 
+    // Na nuvem também, mas sem esperar a rede: a lista daqui já não o mostra.
     async excluirDocumento(id) {
       desarmar(id);
       await local.excluirDocumento(id);
-      await naFilaDoEstado(id, () => estados.excluir(id));
+      const estado = await naFilaDoEstado(id, async () => {
+        const atual = await estados.ler(id);
+        if (!atual || atual.base === 0) {
+          // Nunca esteve na nuvem. Se estiver subindo agora, `subir` o exclui lá.
+          await estados.excluir(id);
+          return null;
+        }
+        const excluido = { ...atual, excluido: true, conflito: undefined };
+        await estados.gravar(excluido);
+        return excluido;
+      });
       situacoes.delete(id);
+      if (estado) void excluirNaNuvem(id);
+    },
+
+    // Os daqui e os da nuvem juntos. Sem a nuvem, só os daqui.
+    async listarDocumentos() {
+      const daqui = await local.listarDocumentos();
+      // Antes de perguntar à nuvem: ver "Excluído em outro computador".
+      const conhecidos = new Map((await estados.listar()).map((estado) => [estado.id, estado]));
+      for (const estado of conhecidos.values()) {
+        if (estado.excluido) void excluirNaNuvem(estado.id);
+      }
+
+      let dela: ResumoDaNuvem[];
+      try {
+        dela = await esperar(nuvem.listarDaNuvem(), ESPERA_NUVEM_MS);
+      } catch {
+        return daqui;
+      }
+      const naNuvem = new Map(dela.map((resumo) => [resumo.id, resumo]));
+      const lista: ResumoDocumento[] = [];
+
+      for (const resumo of daqui) {
+        const estado = conhecidos.get(resumo.id);
+        const la = naNuvem.get(resumo.id);
+        if (!estado) {
+          // Gravado antes de a nuvem valer: sobe, sem precisar ser aberto.
+          seguir(await mexer(resumo.id, (atual) => ({ ...atual, alterado: atual.alterado + 1 })));
+          lista.push(resumo);
+          continue;
+        }
+        if (!la && estado.base > 0 && (await excluidoLa(resumo.id, estado.base))) continue;
+        if (estado.conflito !== undefined) mudar(resumo.id, "conflito");
+        else if (pendente(estado)) seguir(estado);
+        else if (la && la.revisao === estado.base) mudar(resumo.id, "em-dia");
+        // A nuvem está à frente e o daqui não mudou: abrir trará o de lá.
+        lista.push(
+          la && !pendente(estado) && estado.conflito === undefined && la.revisao !== estado.base
+            ? { id: la.id, titulo: la.titulo, atualizadoEm: la.atualizadoEm }
+            : resumo,
+        );
+      }
+
+      const aqui = new Set(daqui.map((resumo) => resumo.id));
+      for (const la of dela) {
+        if (aqui.has(la.id) || conhecidos.get(la.id)?.excluido) continue;
+        lista.push({ id: la.id, titulo: la.titulo, atualizadoEm: la.atualizadoEm });
+      }
+      return lista;
     },
   };
 
@@ -390,11 +525,15 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
       for (const [id, situacao] of situacoes) {
         if (situacao === "sem-rede" || situacao === "cota") armar(id, 0);
       }
+      void estados.listar().then((todos) => {
+        for (const estado of todos) if (estado.excluido) void excluirNaNuvem(estado.id);
+      });
     },
 
     async retomar() {
       for (const estado of await estados.listar()) {
-        if (estado.conflito !== undefined) mudar(estado.id, "conflito");
+        if (estado.excluido) void excluirNaNuvem(estado.id);
+        else if (estado.conflito !== undefined) mudar(estado.id, "conflito");
         else if (pendente(estado)) seguir(estado);
       }
     },
@@ -479,6 +618,7 @@ export function criarEstadosEmMemoria(): EstadosSincronia {
     gravar: async (estado) => {
       const copia = { ...estado };
       if (copia.conflito === undefined) delete copia.conflito;
+      if (!copia.excluido) delete copia.excluido;
       guardados.set(estado.id, copia);
     },
     excluir: async (id) => {

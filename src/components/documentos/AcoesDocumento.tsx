@@ -15,7 +15,7 @@ import type { Documento } from "@/core/document/types";
 import type { ResumoDocumento } from "@/core/persistence/types";
 import { dadosFaltando } from "@/core/rules/checks/dadosDeIdentificacao";
 import { blobDoZip, docxDoDocumento, zipLatexDoDocumento } from "@/lib/exportar";
-import { usePersistencia } from "@/lib/persistence-provider";
+import { usePersistencia, useSincronia } from "@/lib/persistence-provider";
 
 interface AcoesDocumentoProps {
   documento: ResumoDocumento;
@@ -42,10 +42,12 @@ type Janela =
 // em 08/10/2026). Por isso a janela avisa que a capa muda junto.
 //
 // Excluir pede confirmação e diz o que se perde: o trabalho, o histórico e as
-// imagens deste navegador (`excluirDocumento()` apaga em cascata). Não há
-// lixeira nem desfazer: os dados só existem aqui.
+// imagens deste navegador (`excluirDocumento()` apaga em cascata) e, com a
+// nuvem ativa, também dela e dos outros computadores (passo 9.7.3). Não há
+// lixeira nem desfazer.
 export function AcoesDocumento({ documento, onExcluido, onRenomeado }: AcoesDocumentoProps) {
   const persistencia = usePersistencia();
+  const sincronia = useSincronia();
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [janela, setJanela] = useState<Janela | null>(null);
@@ -194,9 +196,9 @@ export function AcoesDocumento({ documento, onExcluido, onRenomeado }: AcoesDocu
           }
         >
           <p className="text-sm text-body">
-            O trabalho, o histórico de versões e as imagens das figuras são apagados deste
-            navegador. Não dá para desfazer. Para guardar uma cópia, exporte o .docx ou o projeto
-            LaTeX antes.
+            O trabalho, o histórico de versões e as imagens das figuras são apagados deste navegador
+            {sincronia ? ", da nuvem e dos outros computadores" : ""}. Não dá para desfazer. Para
+            guardar uma cópia, exporte o .docx ou o projeto LaTeX antes.
           </p>
         </Dialog>
       )}
