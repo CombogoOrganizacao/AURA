@@ -54,6 +54,8 @@ export interface EstiloTitulo {
   alinhadoEsquerda?: boolean;
   numeraisRomanos?: boolean;
   letras?: boolean;
+  // Versalete (`smallCaps`): a quinária da ABNT (Fase 10, convenção da PoC).
+  versalete?: boolean;
   tamanho: number;
 }
 
@@ -61,6 +63,10 @@ export interface NiveisTitulo {
   h1?: EstiloTitulo;
   h2?: EstiloTitulo;
   h3?: EstiloTitulo;
+  // Quaternária e quinária (Fase 10). Só a ABNT os tem: as outras normas não
+  // foram auditadas (`CLAUDE.md`).
+  h4?: EstiloTitulo;
+  h5?: EstiloTitulo;
 }
 
 export interface CitacaoLonga {

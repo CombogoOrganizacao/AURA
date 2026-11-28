@@ -9,7 +9,7 @@
 
 import type { CSLDate, CSLName, Referencia } from "../references/types";
 
-export type NivelSecao = 1 | 2 | 3;
+export type NivelSecao = 1 | 2 | 3 | 4 | 5;
 
 // Lista fechada de marcas (docs/schema-tiptap.md §5) — cresce um membro de
 // cada vez, só quando a marca ganha código próprio em

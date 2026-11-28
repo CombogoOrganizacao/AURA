@@ -5,7 +5,7 @@ export interface ErroValidacao {
   mensagem: string;
 }
 
-const NIVEIS_VALIDOS: readonly number[] = [1, 2, 3] satisfies NivelSecao[];
+const NIVEIS_VALIDOS: readonly number[] = [1, 2, 3, 4, 5] satisfies NivelSecao[];
 
 // Validação estrutural do formato canônico — não confunde com as regras da
 // ABNT (Fase 3), que dependem de conteúdo. Aqui só o que torna `sections`
@@ -41,7 +41,7 @@ export function validarDocumento(documento: Documento): ErroValidacao[] {
     if (!NIVEIS_VALIDOS.includes(secao.nivel)) {
       erros.push({
         campo: `${campo}.nivel`,
-        mensagem: `nível ${secao.nivel} fora do intervalo 1–3 (seção "${secao.titulo}")`,
+        mensagem: `nível ${secao.nivel} fora do intervalo 1–5 (seção "${secao.titulo}")`,
       });
       return; // nível inválido não é base confiável para checar salto
     }

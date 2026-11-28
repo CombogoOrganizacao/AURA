@@ -44,6 +44,13 @@ const abnt: Norma = {
     h1: { caixaAlta: true, negrito: true, tamanho: 12 },
     h2: { negrito: true, tamanho: 12 },
     h3: { italico: true, tamanho: 12 },
+    // Fase 10: a NBR 6024 vai até a quinária (fonte secundária,
+    // docs/auditoria-abnt.md). O destaque é o da PoC do exportador, conferida
+    // no Word: a quaternária sem destaque, a quinária em itálico com versalete.
+    // A gradação segue: caixa alta e negrito, negrito, itálico, normal, itálico
+    // com versalete.
+    h4: { tamanho: 12 },
+    h5: { italico: true, versalete: true, tamanho: 12 },
   },
   citacaoLonga: {
     // NBR 10520:2023 §7.1.1, lida na íntegra: ">3 linhas" = a partir da 4ª,

@@ -53,7 +53,7 @@ import {
   type ElementoDocumento,
   type ParteDocumento,
 } from "../document/order";
-import type { Documento, NoConteudo } from "../document/types";
+import type { Documento, NivelSecao, NoConteudo } from "../document/types";
 import { semVaziosNasPontas } from "../document/vaziosNasPontas";
 import type { TrechoReferencia } from "../references/format/abnt";
 import type { Referencia } from "../references/types";
@@ -90,7 +90,7 @@ export interface CelulaPrevia {
 export type BlocoPrevia =
   // Título de seção numerado. `abrePagina`: seção primária que não é a
   // primeira, que o `.docx` abre em página nova (NBR 14724:2024 §5.2.2).
-  | { tipo: "titulo"; id: string; nivel: 1 | 2 | 3; texto: string; abrePagina: boolean }
+  | { tipo: "titulo"; id: string; nivel: NivelSecao; texto: string; abrePagina: boolean }
   // Título sem indicativo, centralizado, que ENTRA no sumário: referências,
   // apêndices, anexos.
   | { tipo: "tituloSemIndicativo"; id: string; texto: string }
@@ -132,7 +132,7 @@ export type BlocoPrevia =
   // Linha do sumário ou de uma lista de ilustrações. `nivel` 0 nas listas.
   // `alvo`: o id do bloco para onde a entrada aponta, de onde o motor tira o
   // número da página.
-  | { tipo: "entradaIndice"; nivel: 0 | 1 | 2 | 3; texto: string; alvo: string }
+  | { tipo: "entradaIndice"; nivel: 0 | NivelSecao; texto: string; alvo: string }
   | { tipo: "abreviatura"; sigla: string; significado: string };
 
 export interface ElementoPrevia {

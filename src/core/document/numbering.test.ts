@@ -37,6 +37,24 @@ describe("numerarSecoes", () => {
     expect(numeracao.get(nivel3.id)).toBe("1.1.1");
   });
 
+  it("numera até a seção quinária, e a quinária recomeça sob cada quaternária", () => {
+    const secoes = [1, 2, 3, 4, 5, 5, 4, 5, 2].map((nivel, ordem) =>
+      criarSecao({ ordem, nivel: nivel as Secao["nivel"], titulo: `n${ordem}` }),
+    );
+    const numeracao = numerarSecoes(secoes);
+    expect(secoes.map((secao) => numeracao.get(secao.id))).toEqual([
+      "1",
+      "1.1",
+      "1.1.1",
+      "1.1.1.1",
+      "1.1.1.1.1",
+      "1.1.1.1.2",
+      "1.1.1.2",
+      "1.1.1.2.1",
+      "1.2",
+    ]);
+  });
+
   it("reinicia o contador de um nível quando o nível-mãe avança", () => {
     // 1, 1.1, 1.2, 2, 2.1 — o "1" de "2.1" não pode carregar o "2" que
     // "1.2" deixou no contador de nível 2.

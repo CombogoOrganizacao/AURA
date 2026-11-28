@@ -112,6 +112,23 @@ describe("gerarSumario — sumário derivado da árvore de seções (passo 3.6.1
     ]);
   });
 
+  it("leva os cinco níveis, com o nível de cada um (Fase 10)", () => {
+    const sections = [1, 2, 3, 4, 5].map((nivel, ordem) => ({
+      id: `s${nivel}`,
+      ordem,
+      nivel: nivel as 1 | 2 | 3 | 4 | 5,
+      titulo: `Nível ${nivel}`,
+      content: [],
+    }));
+    expect(gerarSumario(sections).map((item) => [item.numero, item.nivel])).toEqual([
+      ["1", 1],
+      ["1.1", 2],
+      ["1.1.1", 3],
+      ["1.1.1.1", 4],
+      ["1.1.1.1.1", 5],
+    ]);
+  });
+
   it("documento sem seção nenhuma devolve sumário vazio, não erro", () => {
     expect(gerarSumario([])).toEqual([]);
   });

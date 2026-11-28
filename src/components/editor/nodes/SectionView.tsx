@@ -73,6 +73,8 @@ const ESTILO_TITULO_POR_NIVEL: Record<NivelSecao, string> = {
   1: "font-bold uppercase",
   2: "font-bold",
   3: "italic",
+  4: "",
+  5: "italic [font-variant-caps:small-caps]",
 };
 
 export function SectionView({ node, editor, getPos, updateAttributes }: ReactNodeViewProps) {

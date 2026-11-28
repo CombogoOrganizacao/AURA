@@ -11,7 +11,8 @@ import type { NoConteudo, NoNumeravel, Secao } from "./types";
 // nível 1, sem pular nível) — mesma convenção de `fromDocumento()` em
 // src/core/export/docx/fromDocumento.ts: não valida de novo, só deriva.
 //
-// Como funciona: três contadores, um por nível. Cada seção incrementa o
+// Como funciona: cinco contadores, um por nível (até a seção quinária, Fase
+// 10). Cada seção incrementa o
 // contador do seu nível e zera os contadores mais profundos — a mesma regra
 // que qualquer sumário numerado usa (1, 1.1, 1.2, 2, 2.1.1...). Como o
 // resultado inteiro é recalculado a cada chamada a partir de `ordem`/`nivel`,
@@ -20,7 +21,7 @@ import type { NoConteudo, NoNumeravel, Secao } from "./types";
 // para corrigir à mão.
 export function numerarSecoes(sections: Secao[]): Map<string, string> {
   const emOrdem = [...sections].sort((a, b) => a.ordem - b.ordem);
-  const contadores = [0, 0, 0];
+  const contadores = [0, 0, 0, 0, 0];
   const numeracao = new Map<string, string>();
 
   for (const secao of emOrdem) {
