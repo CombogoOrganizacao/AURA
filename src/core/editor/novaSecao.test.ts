@@ -63,9 +63,36 @@ describe("inserirSecao", () => {
     expect(numeros(aplicar(antes, true))).toEqual(["s1=1", "s2=2", "s21=2.1", "nova=2.2", "s3=3"]);
   });
 
-  it("subseção de uma seção de nível 3 continua no nível 3", () => {
-    const antes = estadoCom("c", secao("a"), secao("b", 2), secao("c", 3));
-    expect(numeros(aplicar(antes, true))).toEqual(["a=1", "b=1.1", "c=1.1.1", "nova=1.1.2"]);
+  it("subseção de uma terciária vira quaternária, e a de uma quaternária, quinária", () => {
+    const terciaria = estadoCom("c", secao("a"), secao("b", 2), secao("c", 3));
+    expect(numeros(aplicar(terciaria, true))).toEqual(["a=1", "b=1.1", "c=1.1.1", "nova=1.1.1.1"]);
+    const quaternaria = estadoCom("d", secao("a"), secao("b", 2), secao("c", 3), secao("d", 4));
+    expect(numeros(aplicar(quaternaria, true))).toEqual([
+      "a=1",
+      "b=1.1",
+      "c=1.1.1",
+      "d=1.1.1.1",
+      "nova=1.1.1.1.1",
+    ]);
+  });
+
+  it("subseção de uma quinária continua no nível 5 (a NBR 6024 para na quinária)", () => {
+    const antes = estadoCom(
+      "e",
+      secao("a"),
+      secao("b", 2),
+      secao("c", 3),
+      secao("d", 4),
+      secao("e", 5),
+    );
+    expect(numeros(aplicar(antes, true))).toEqual([
+      "a=1",
+      "b=1.1",
+      "c=1.1.1",
+      "d=1.1.1.1",
+      "e=1.1.1.1.1",
+      "nova=1.1.1.1.2",
+    ]);
   });
 
   it("deixa o cursor no parágrafo da seção nova", () => {

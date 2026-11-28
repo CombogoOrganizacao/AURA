@@ -63,7 +63,7 @@ function Celulas({ linhas, tag }: { linhas: CelulaPrevia[][]; tag: "th" | "td" }
 function Bloco({ bloco, imagens }: { bloco: BlocoPrevia; imagens: ReadonlyMap<string, string> }) {
   switch (bloco.tipo) {
     case "titulo": {
-      const Titulo = bloco.nivel === 1 ? "h1" : bloco.nivel === 2 ? "h2" : "h3";
+      const Titulo = (["h1", "h2", "h3", "h4", "h5"] as const)[bloco.nivel - 1];
       return (
         <Titulo
           id={`pv-${bloco.id}`}

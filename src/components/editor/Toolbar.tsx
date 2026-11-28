@@ -2,13 +2,7 @@
 
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/ui/Icon";
@@ -144,6 +138,8 @@ const NIVEIS: ReadonlyArray<{ nivel: NivelSecao; nomeIcone: NomeIcone; label: st
   { nivel: 1, nomeIcone: "heading-1", label: "Mudar a seção para o nível 1" },
   { nivel: 2, nomeIcone: "heading-2", label: "Mudar a seção para o nível 2" },
   { nivel: 3, nomeIcone: "heading-3", label: "Mudar a seção para o nível 3" },
+  { nivel: 4, nomeIcone: "heading-4", label: "Mudar a seção para o nível 4" },
+  { nivel: 5, nomeIcone: "heading-5", label: "Mudar a seção para o nível 5" },
 ];
 
 // Botões desabilitados do passo 2B.12 — controle, ícone e o motivo. Todo

@@ -77,7 +77,7 @@ export const Secao = Node.create<SecaoOptions>({
         default: 1,
         parseHTML: (element) => {
           const valor = Number(element.getAttribute("data-nivel"));
-          return valor === 2 || valor === 3 ? valor : 1;
+          return valor >= 2 && valor <= 5 && Number.isInteger(valor) ? valor : 1;
         },
         renderHTML: (attributes) => ({ "data-nivel": attributes.nivel }),
       },
@@ -104,11 +104,18 @@ export const Secao = Node.create<SecaoOptions>({
   // schema — já registrado em docs/schema-tiptap.md §4.1). `Toolbar.tsx`
   // chama o mesmo `updateAttributes` no clique; o atalho existe
   // independente do toolbar estar montado.
+  //
+  // No ABNT2 o AltGr chega como Ctrl+Alt, e AltGr+2/3/4/5 escrevem ², ³, £ e
+  // ¢. Não há conflito: no Windows, com Ctrl e Alt juntos, o
+  // `prosemirror-keymap` só casa pela tecla produzida ("²"), nunca pelo
+  // código da tecla ("2"); o caractere é escrito e o atalho não dispara.
   addKeyboardShortcuts() {
     return {
       "Mod-Alt-1": () => this.editor.commands.updateAttributes(this.name, { nivel: 1 }),
       "Mod-Alt-2": () => this.editor.commands.updateAttributes(this.name, { nivel: 2 }),
       "Mod-Alt-3": () => this.editor.commands.updateAttributes(this.name, { nivel: 3 }),
+      "Mod-Alt-4": () => this.editor.commands.updateAttributes(this.name, { nivel: 4 }),
+      "Mod-Alt-5": () => this.editor.commands.updateAttributes(this.name, { nivel: 5 }),
     };
   },
 });

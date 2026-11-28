@@ -60,15 +60,16 @@ function useNumeroSecao(editor: Editor, id: string | null): string | null {
 // Gradação h1/h2/h3 na tela (passo 3.2.5) — mesma escolha de estilo do
 // `.docx` (`heading1`/`heading2`/`heading3` em
 // `src/core/export/docx/styles.ts`, decidida no passo 3.1.1): nível 1 caixa
-// alta + negrito, nível 2 negrito, nível 3 itálico. Duplicado ali e aqui de
+// alta + negrito, nível 2 negrito, nível 3 itálico; desde a Fase 10, nível 4
+// sem destaque e nível 5 itálico com versalete. Duplicado ali e aqui de
 // propósito, não derivado em runtime de `NORMAS.abnt.titulos`
 // (`src/core/standards/standards.ts`) — mesmo padrão já em uso entre
 // `docx/constants.ts` e `PaperSheet.tsx` (`NORMAS` ainda serve só o motor de
 // regras de Fase 5+, ver passo 3.1.2). NBR 6024 exige gradação visível e
 // consistência sumário↔texto, não esta combinação específica. Tamanho fica
-// igual nos três níveis (`--doc-h1/h2/h3` em app/globals.css não entram
+// igual em todos os níveis (`--doc-h1/h2/h3` em app/globals.css não entram
 // aqui): a ABNT auditada (`NORMAS.abnt.titulos`, docs/auditoria-abnt.md) usa
-// 12pt nos três, e o `.docx` segue o mesmo.
+// 12pt em todos, e o `.docx` segue o mesmo.
 const ESTILO_TITULO_POR_NIVEL: Record<NivelSecao, string> = {
   1: "font-bold uppercase",
   2: "font-bold",

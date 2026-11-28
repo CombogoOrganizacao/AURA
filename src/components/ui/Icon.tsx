@@ -27,6 +27,8 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Heading4,
+  Heading5,
   History,
   Image as ImageIcon,
   Info,
@@ -135,6 +137,8 @@ const icones = {
   "heading-1": Heading1,
   "heading-2": Heading2,
   "heading-3": Heading3,
+  "heading-4": Heading4,
+  "heading-5": Heading5,
   // Nova seção e nova subseção (passo 6.2.7).
   "list-plus": ListPlus,
   "list-indent-increase": ListIndentIncrease,

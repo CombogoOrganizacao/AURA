@@ -35,7 +35,7 @@ export function inserirSecao(tr: Transaction, opcoes: OpcoesNovaSecao): number |
   const indiceAtual = Math.min(tr.selection.$from.index(0), doc.childCount - 1);
   const atual = doc.child(indiceAtual);
   const nivelAtual = (atual.attrs.nivel as NivelSecao | undefined) ?? 1;
-  const nivel = (opcoes.subsecao ? Math.min(nivelAtual + 1, 3) : nivelAtual) as NivelSecao;
+  const nivel = (opcoes.subsecao ? Math.min(nivelAtual + 1, 5) : nivelAtual) as NivelSecao;
 
   let indice = indiceAtual + 1;
   while (indice < doc.childCount && nivelDe(doc.child(indice)) > nivelAtual) indice++;

@@ -107,8 +107,10 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
   break-after: avoid;
 }
 .pv-titulo-1 { text-transform: uppercase; }
-.pv-titulo-2, .pv-titulo-3 { margin-top: 18pt; }
+.pv-titulo-2, .pv-titulo-3, .pv-titulo-4, .pv-titulo-5 { margin-top: 18pt; }
 .pv-titulo-3 { font-weight: 400; font-style: italic; }
+.pv-titulo-4 { font-weight: 400; }
+.pv-titulo-5 { font-weight: 400; font-style: italic; font-variant-caps: small-caps; }
 .pv-titulo-abre { break-before: page; }
 
 .pv-titulo-centro {
@@ -302,6 +304,7 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
 .pv-indice-1 { font-weight: 700; text-transform: uppercase; }
 .pv-indice-2 { font-weight: 700; }
 .pv-indice-3 { font-style: italic; }
+.pv-indice-5 { font-style: italic; font-variant-caps: small-caps; }
 
 /* Lista de abreviaturas e siglas: a sigla e o significado em duas colunas. */
 .pv-sigla {
