@@ -96,9 +96,13 @@ export function AcoesDocumento({ documento, onExcluido, onRenomeado }: AcoesDocu
     }, "Não foi possível montar o projeto LaTeX.");
   }
 
+  // A janela só fecha depois de gravado. Fechava antes, e quem saísse da página
+  // nesse instante perdia o nome novo (achado no passo 9.8).
   function renomear(novo: string) {
-    setJanela(null);
-    if (novo === documento.titulo) return;
+    if (novo === documento.titulo) {
+      setJanela(null);
+      return;
+    }
     void executar(async () => {
       const completo = await carregar();
       if (!completo || !persistencia) return;
@@ -107,6 +111,7 @@ export function AcoesDocumento({ documento, onExcluido, onRenomeado }: AcoesDocu
         metadados: { ...completo.metadados, titulo: novo },
       });
       onRenomeado(documento.id, novo);
+      setJanela(null);
     }, "Não foi possível renomear o trabalho.");
   }
 
@@ -172,6 +177,7 @@ export function AcoesDocumento({ documento, onExcluido, onRenomeado }: AcoesDocu
       {janela?.tipo === "renomear" && (
         <JanelaRenomear
           atual={documento.titulo}
+          gravando={ocupado}
           onCancelar={() => setJanela(null)}
           onRenomear={renomear}
         />
@@ -226,10 +232,12 @@ export function AcoesDocumento({ documento, onExcluido, onRenomeado }: AcoesDocu
 // capa sairia sem título.
 function JanelaRenomear({
   atual,
+  gravando,
   onCancelar,
   onRenomear,
 }: {
   atual: string;
+  gravando: boolean;
   onCancelar: () => void;
   onRenomear: (titulo: string) => void;
 }) {
@@ -247,13 +255,15 @@ function JanelaRenomear({
       open
       width={460}
       title="Renomear o trabalho"
-      onClose={onCancelar}
+      onClose={() => {
+        if (!gravando) onCancelar();
+      }}
       footer={
         <>
-          <Button variant="ghost" onClick={onCancelar}>
+          <Button variant="ghost" disabled={gravando} onClick={onCancelar}>
             Cancelar
           </Button>
-          <Button type="submit" form="form-renomear" disabled={!limpo}>
+          <Button type="submit" form="form-renomear" disabled={!limpo} loading={gravando}>
             Renomear
           </Button>
         </>
@@ -264,7 +274,7 @@ function JanelaRenomear({
         className="flex flex-col gap-3"
         onSubmit={(evento) => {
           evento.preventDefault();
-          if (limpo) onRenomear(limpo);
+          if (limpo && !gravando) onRenomear(limpo);
         }}
       >
         <Input

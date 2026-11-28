@@ -153,6 +153,9 @@ test("renomear troca o título do trabalho, e cancelar ou deixar em branco não 
   await dialogo.getByLabel("Título do trabalho").fill("  Novo título  ");
   await page.keyboard.press("Enter");
   await expect(dialogo).toBeHidden();
+  // Fechou: já está gravado. Recarregar na hora não perde o nome (a janela
+  // fechava antes de gravar).
+  await page.reload();
   await expect(linha(page, "Novo título")).toHaveCount(1);
   await expect(linha(page, "Antigo")).toHaveCount(0);
   await expect(page.getByRole("link").filter({ hasText: /^(Novo título|Outro)$/ })).toHaveText([
@@ -168,6 +171,35 @@ test("renomear troca o título do trabalho, e cancelar ou deixar em branco não 
   const salvo = await documentoSalvo(page, antigo.id);
   expect(salvo.metadados.autores).toEqual(["Ana Lima"]);
   expect(salvo.sections.map((s) => s.titulo)).toEqual(["Introdução"]);
+});
+
+test("renomear num computador lento: a janela só fecha depois de gravado", async ({ page }) => {
+  // Ler um trabalho demora 1,5 s, como num computador ocupado. A janela fechava
+  // antes de gravar, e recarregar nesse meio-tempo perdia o nome novo.
+  await page.addInitScript(() => {
+    const ler = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (chave: IDBValidKey | IDBKeyRange) {
+      const pedido = ler.call(this, chave);
+      if (this.name === "documentos") {
+        Object.defineProperty(pedido, "onsuccess", {
+          set: (f: () => void) => pedido.addEventListener("success", () => setTimeout(f, 1500)),
+        });
+      }
+      return pedido;
+    };
+  });
+  await abrirLista(page, [trabalho("Antigo", true)]);
+  await linha(page, "Antigo").getByRole("button", { name: "Renomear Antigo" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Renomear o trabalho" });
+  await dialogo.getByLabel("Título do trabalho").fill("Novo título");
+  await dialogo.getByRole("button", { name: "Renomear" }).click();
+  await expect(dialogo.getByRole("button", { name: "Renomear" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(dialogo).toBeHidden({ timeout: 10_000 });
+  await page.reload();
+  await expect(linha(page, "Novo título")).toHaveCount(1);
 });
 
 test("sem nenhum documento: só a mensagem e o botão de criar, sem lista nem filtro", async ({
