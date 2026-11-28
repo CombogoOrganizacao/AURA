@@ -33,7 +33,7 @@ describe("marcadores — seções, apêndices e anexos", () => {
     expect(marcadores).toEqual(documento.sections.map((secao) => `% AURA-SECTION: ${secao.id}`));
     for (const secao of documento.sections) {
       const posicao = linhas.indexOf(`% AURA-SECTION: ${secao.id}`);
-      expect(linhas[posicao + 1]).toMatch(/^\\(chapter|section|subsection)[[{]/);
+      expect(linhas[posicao + 1]).toMatch(/^\\(chapter|(sub){0,3}section)[[{]/);
     }
   });
 
@@ -49,7 +49,9 @@ describe("marcadores — seções, apêndices e anexos", () => {
   it("id duplicado no documento sai duplicado: quem resolve é a reimportação (§1.5)", () => {
     const copia = documentoCompleto();
     copia.sections.push({ ...copia.sections[0], ordem: 99 });
-    const marcadores = gerarTex(copia).split("\n").filter((linha) => linha === `% AURA-SECTION: ${copia.sections[0].id}`);
+    const marcadores = gerarTex(copia)
+      .split("\n")
+      .filter((linha) => linha === `% AURA-SECTION: ${copia.sections[0].id}`);
     expect(marcadores).toHaveLength(2);
   });
 });
@@ -71,14 +73,18 @@ describe("marcadores — bloco de metadados", () => {
     expect(bloco).toContain("\\newcommand{\\aurasubtitulo}{um estudo \\& 100\\% de teste}");
     expect(bloco).toContain("\\newcommand{\\auraautores}{Fulana de Tal \\\\ Beltrana Souza}");
     expect(bloco).toContain("\\newcommand{\\auraano}{2026}");
-    expect(bloco).toContain("\\newcommand{\\auraagradecimentos}{Agradeço à banca.\\par\nE à família.}");
+    expect(bloco).toContain(
+      "\\newcommand{\\auraagradecimentos}{Agradeço à banca.\\par\nE à família.}",
+    );
     expect(bloco).toContain("\\newcommand{\\aurakeywords}{formatting; technical standards}");
   });
 
   it("elemento opcional desligado sai com o comando vazio", () => {
     const semDedicatoria = documentoCompleto();
     semDedicatoria.metadados.dedicatoria = { ativo: false, texto: "A quem ensina." };
-    expect(blocoDeMetadados(semDedicatoria.metadados)).toContain("\\newcommand{\\auradedicatoria}{}");
+    expect(blocoDeMetadados(semDedicatoria.metadados)).toContain(
+      "\\newcommand{\\auradedicatoria}{}",
+    );
   });
 });
 

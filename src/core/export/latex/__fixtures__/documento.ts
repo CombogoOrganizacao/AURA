@@ -27,6 +27,29 @@ const citacao = (modo: "direta_curta" | "indireta", pagina: string | null) => ({
   attrs: { refId: "freire", modo, pagina, apud: null },
 });
 
+// Fase 10: o documento completo com uma terciária, uma quaternária e uma
+// quinária logo depois de "Objetivos & métodos" (nível 2). Separado de
+// `documentoCompleto()` porque a importação ainda o usa como está.
+export function documentoComCincoNiveis(): Documento {
+  const documento = documentoCompleto();
+  const emOrdem = [...documento.sections].sort((a, b) => a.ordem - b.ordem);
+  const posicao = emOrdem.findIndex((secao) => secao.id === "s-obj") + 1;
+  const novas: Documento["sections"] = [
+    [3, "s-n3", "Terciária"],
+    [4, "s-n4", "Quaternária & cia."],
+    [5, "s-n5", "Quinária"],
+  ].map(([nivel, id, titulo]) => ({
+    id: id as string,
+    ordem: 0,
+    nivel: nivel as 3 | 4 | 5,
+    titulo: titulo as string,
+    content: [{ type: "paragraph", content: [{ type: "text", text: `Texto da ${titulo}.` }] }],
+  }));
+  emOrdem.splice(posicao, 0, ...novas);
+  documento.sections = emOrdem.map((secao, ordem) => ({ ...secao, ordem }));
+  return documento;
+}
+
 export function documentoCompleto(): Documento {
   const documento = novoDocumento();
   Object.assign(documento.metadados, {
@@ -63,7 +86,9 @@ export function documentoCompleto(): Documento {
         {
           type: "paragraph",
           content: [
-            texto("A ABNT pede fonte 12 & espaço 1,5 (100% dos casos, custo R$ 0, item #1, x_1 {y} ~ ^ \\). Um "),
+            texto(
+              "A ABNT pede fonte 12 & espaço 1,5 (100% dos casos, custo R$ 0, item #1, x_1 {y} ~ ^ \\). Um ",
+            ),
             texto("termo", [{ type: "italico" }]),
             texto(" e um "),
             texto("destaque", [{ type: "negrito" }]),
@@ -113,7 +138,13 @@ export function documentoCompleto(): Documento {
       nivel: 1,
       titulo: "Desenvolvimento",
       content: [
-        { type: "figura", id: "f1", legenda: "Fluxo do processo", fonte: "Elaborado pela autora", imagem: "img1" },
+        {
+          type: "figura",
+          id: "f1",
+          legenda: "Fluxo do processo",
+          fonte: "Elaborado pela autora",
+          imagem: "img1",
+        },
         { type: "figura", id: "f2", legenda: "Figura sem imagem", fonte: "", imagem: null },
         {
           type: "tabela",
@@ -121,9 +152,24 @@ export function documentoCompleto(): Documento {
           legenda: "Resultados por grupo",
           fonte: "Dados da pesquisa",
           linhas: [
-            { celulas: [{ cabecalho: true, content: [texto("Grupo")] }, { cabecalho: true, content: [texto("Total (%)")] }] },
-            { celulas: [{ cabecalho: false, content: [texto("A")] }, { cabecalho: false, content: [texto("40%")] }] },
-            { celulas: [{ cabecalho: false, content: [texto("B")] }, { cabecalho: false, content: [texto("60%")] }] },
+            {
+              celulas: [
+                { cabecalho: true, content: [texto("Grupo")] },
+                { cabecalho: true, content: [texto("Total (%)")] },
+              ],
+            },
+            {
+              celulas: [
+                { cabecalho: false, content: [texto("A")] },
+                { cabecalho: false, content: [texto("40%")] },
+              ],
+            },
+            {
+              celulas: [
+                { cabecalho: false, content: [texto("B")] },
+                { cabecalho: false, content: [texto("60%")] },
+              ],
+            },
           ],
         },
       ],
@@ -146,7 +192,9 @@ export function documentoCompleto(): Documento {
   return documento;
 }
 
-export const IMAGENS: ImagensParaTex = new Map([["img1", { formato: "png", largura: 400, altura: 200 }]]);
+export const IMAGENS: ImagensParaTex = new Map([
+  ["img1", { formato: "png", largura: 400, altura: 200 }],
+]);
 
 // PNG de 1 × 1 pixel, para o teste de compilação ter um arquivo de verdade
 // em `figuras/`. O tamanho na folha vem de `IMAGENS`, não do arquivo.

@@ -354,10 +354,19 @@ function bloco(no: NoConteudo, references: readonly Referencia[], imagens: Image
 
 // --- Corpo -------------------------------------------------------------------
 
-const COMANDO_DE_NIVEL = ["chapter", "section", "subsection"] as const;
+// Níveis 4 e 5 (Fase 10): `\subsubsection` e `\subsubsubsection`, que o
+// abnTeX2 define como o `\paragraph` e numera até o quinto nível
+// (`\setsecnumdepth{paragraph}`, conferido no `abntex2.cls` do MiKTeX).
+const COMANDO_DE_NIVEL = [
+  "chapter",
+  "section",
+  "subsection",
+  "subsubsection",
+  "subsubsubsection",
+] as const;
 
 // O indicativo numérico sai do LaTeX, na mesma ordem e com a mesma regra de
-// `numerarSecoes()`: 1, 1.1, 1.1.1, contínuo. O título do capítulo vai em
+// `numerarSecoes()`: 1, 1.1, ..., 1.1.1.1.1, contínuo. O título do capítulo vai em
 // caixa alta também no sumário (argumento opcional), como no `.docx`; o
 // `\texorpdfstring` deixa o marcador do PDF sem o comando.
 function tituloDeSecao(secao: Secao): string {

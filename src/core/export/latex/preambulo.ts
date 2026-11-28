@@ -74,8 +74,12 @@ const SOBRESCRITAS = String.raw`% A classe já carrega o hyperref; carregar de n
 \hypersetup{hidelinks}
 
 % Títulos em 12 pt, com a gradação do .docx: nível 1 caixa alta e negrito,
-% nível 2 negrito, nível 3 itálico (14724 §5.1 e §5.4). \normalfont, e não
-% \rmfamily: segue a fonte escolhida (com Arial, \rmfamily voltaria à Times).
+% nível 2 negrito, nível 3 itálico, nível 4 sem destaque, nível 5 itálico com
+% versalete (14724 §5.1 e §5.4). \normalfont, e não \rmfamily: segue a fonte
+% escolhida (com Arial, \rmfamily voltaria à Times).
+% Com Arial, o nível 5 sai em versalete reto: a Helvetica do pdfLaTeX não tem
+% itálico com versalete (o LaTeX avisa "T1/phv/m/scit undefined" e usa o
+% versalete). A gradação continua distinta dos níveis 3 e 4.
 \renewcommand{\ABNTEXchapterfont}{\normalfont\bfseries}
 \renewcommand{\ABNTEXchapterfontsize}{\normalsize}
 \renewcommand{\ABNTEXsectionfont}{\normalfont\bfseries}
@@ -84,6 +88,8 @@ const SOBRESCRITAS = String.raw`% A classe já carrega o hyperref; carregar de n
 \renewcommand{\ABNTEXsubsectionfontsize}{\normalsize}
 \renewcommand{\ABNTEXsubsubsectionfont}{\normalfont\mdseries}
 \renewcommand{\ABNTEXsubsubsectionfontsize}{\normalsize}
+\renewcommand{\ABNTEXsubsubsubsectionfont}{\normalfont\mdseries\itshape\scshape}
+\renewcommand{\ABNTEXsubsubsubsectionfontsize}{\normalsize}
 
 % Sumário com o mesmo destaque do texto (14724 §5.4; 6027 §6.2).
 \renewcommand{\cftchapterfont}{\normalfont\bfseries}
@@ -92,6 +98,11 @@ const SOBRESCRITAS = String.raw`% A classe já carrega o hyperref; carregar de n
 \renewcommand{\cftsectionpagefont}{\normalfont\bfseries}
 \renewcommand{\cftsubsectionfont}{\normalfont\itshape}
 \renewcommand{\cftsubsectionpagefont}{\normalfont\itshape}
+% Níveis 4 e 5: a classe os põe em \small e \footnotesize no sumário.
+\renewcommand{\cftsubsubsectionfont}{\normalfont}
+\renewcommand{\cftsubsubsectionpagefont}{\normalfont}
+\renewcommand{\cftparagraphfont}{\normalfont\itshape\scshape}
+\renewcommand{\cftparagraphpagefont}{\normalfont\itshape\scshape}
 
 % Espaço entre título e texto: 18 pt, a mesma medida do .docx
 % (ABNT.espacoTitulo, 14724 §5.2.2). A classe descumpre de propósito
@@ -102,6 +113,10 @@ const SOBRESCRITAS = String.raw`% A classe já carrega o hyperref; carregar de n
 \setaftersecskip{18pt}
 \setbeforesubsecskip{18pt}
 \setaftersubsecskip{18pt}
+\setbeforesubsubsecskip{18pt}
+\setaftersubsubsecskip{18pt}
+\setbeforeparaskip{18pt}
+\setafterparaskip{18pt}
 
 % Parágrafo como o .docx: recuo de 1,25 cm (convenção) e nada entre eles.
 \setlength{\parindent}{1.25cm}
@@ -133,6 +148,8 @@ const SOBRESCRITAS = String.raw`% A classe já carrega o hyperref; carregar de n
 \renewcommand*{\cftchapterdotsep}{\cftnodots}
 \renewcommand*{\cftsectiondotsep}{\cftnodots}
 \renewcommand*{\cftsubsectiondotsep}{\cftnodots}
+\renewcommand*{\cftsubsubsectiondotsep}{\cftnodots}
+\renewcommand*{\cftparagraphdotsep}{\cftnodots}
 \renewcommand*{\cftfiguredotsep}{\cftnodots}
 \renewcommand*{\cfttabledotsep}{\cftnodots}
 

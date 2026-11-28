@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { trechosDaCitacaoLonga, trechosDoInline } from "../../document/elements/trechos";
 import type { NoCitacaoLonga, NoParagrafo } from "../../document/types";
-import { documentoCompleto, FREIRE, IMAGENS } from "./__fixtures__/documento";
+import {
+  documentoComCincoNiveis,
+  documentoCompleto,
+  FREIRE,
+  IMAGENS,
+} from "./__fixtures__/documento";
 import { caminhoDaImagem, gerarTex } from "./document";
 
 // Passo 6.2.1 — marcação do `.tex`. A compilação é `compila.test.ts`; aqui,
@@ -25,6 +30,22 @@ describe("gerarTex — preâmbulo (docs/latex-abntex.md §4)", () => {
   it("links sem cor, sem carregar o hyperref de novo (a classe já carrega)", () => {
     expect(tex).toContain("\\hypersetup{hidelinks}");
     expect(tex).not.toMatch(/\\usepackage(\[[^\]]*\])?\{hyperref\}/);
+  });
+
+  // Fase 10: a gradação dos cinco níveis do `.docx` (quaternária sem
+  // destaque, quinária em itálico com versalete), também no sumário, sem o
+  // \small e o \footnotesize que a classe dá aos níveis 4 e 5 ali.
+  it("níveis 4 e 5 com o destaque do .docx, no texto e no sumário, sem pontilhado", () => {
+    expect(tex).toContain("\\renewcommand{\\ABNTEXsubsubsectionfont}{\\normalfont\\mdseries}");
+    expect(tex).toContain(
+      "\\renewcommand{\\ABNTEXsubsubsubsectionfont}{\\normalfont\\mdseries\\itshape\\scshape}",
+    );
+    expect(tex).toContain("\\renewcommand{\\cftsubsubsectionfont}{\\normalfont}");
+    expect(tex).toContain("\\renewcommand{\\cftparagraphfont}{\\normalfont\\itshape\\scshape}");
+    expect(tex).toContain("\\renewcommand*{\\cftsubsubsectiondotsep}{\\cftnodots}");
+    expect(tex).toContain("\\renewcommand*{\\cftparagraphdotsep}{\\cftnodots}");
+    expect(tex).toContain("\\setbeforeparaskip{18pt}");
+    expect(tex).toContain("\\setafterparaskip{18pt}");
   });
 
   it("títulos em 12 pt e 18 pt entre título e texto, como o .docx (14724 §5.2.2)", () => {
@@ -127,6 +148,20 @@ describe("gerarTex — texto do aluno escapado", () => {
       "\\chapter[\\texorpdfstring{\\protect\\MakeUppercase{Introdução}}{Introdução}]{Introdução}",
     );
   });
+
+  // Fase 10 (10.1.4): o abnTeX2 numera até o quinto nível; o quarto é
+  // `\subsubsection` e o quinto `\subsubsubsection` (o `\paragraph`).
+  it("níveis 3, 4 e 5 com o comando de cada um, na ordem", () => {
+    const cinco = gerarTex(documentoComCincoNiveis(), IMAGENS);
+    const posicoes = [
+      "\\section{Objetivos \\& métodos}",
+      "\\subsection{Terciária}",
+      "\\subsubsection{Quaternária \\& cia.}",
+      "\\subsubsubsection{Quinária}",
+    ].map((comando) => cinco.indexOf(comando));
+    expect(posicoes.every((posicao) => posicao > -1)).toBe(true);
+    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+  });
 });
 
 describe("gerarTex — fórmula, figura e tabela", () => {
@@ -151,8 +186,12 @@ describe("gerarTex — fórmula, figura e tabela", () => {
     const inicio = tex.indexOf("\\begin{longtable}");
     const tabela = tex.slice(inicio, tex.indexOf("\\end{longtable}"));
     expect(tabela).toContain("\\caption{Resultados por grupo}");
-    expect(tabela).toContain("\\toprule\n\\textbf{Grupo} & \\textbf{Total (\\%)} \\\\\n\\midrule\n\\endfirsthead");
-    expect(tabela).toContain("\\endfirsthead\n\\toprule\n\\textbf{Grupo} & \\textbf{Total (\\%)} \\\\\n\\midrule\n\\endhead");
+    expect(tabela).toContain(
+      "\\toprule\n\\textbf{Grupo} & \\textbf{Total (\\%)} \\\\\n\\midrule\n\\endfirsthead",
+    );
+    expect(tabela).toContain(
+      "\\endfirsthead\n\\toprule\n\\textbf{Grupo} & \\textbf{Total (\\%)} \\\\\n\\midrule\n\\endhead",
+    );
     // As duas colunas centralizadas, como o `.docx` (13/10/2026).
     const especificacao = tabela.slice("\\begin{longtable}{".length, tabela.indexOf("\n") - 1);
     expect(especificacao.match(/>\{\\centering\\arraybackslash\}p\{/g)).toHaveLength(2);
@@ -174,7 +213,8 @@ describe("gerarTex — pré e pós-textuais", () => {
   });
 
   it("título de apêndice e anexo como o aluno escreveu, em caixa alta pelo LaTeX, também no sumário", () => {
-    const titulo = "\\texorpdfstring{\\protect\\MakeUppercase{ANEXO A — Lei \\& decreto}}{ANEXO A — Lei \\& decreto}";
+    const titulo =
+      "\\texorpdfstring{\\protect\\MakeUppercase{ANEXO A — Lei \\& decreto}}{ANEXO A — Lei \\& decreto}";
     expect(tex).toContain(`\\pretextualchapter{${titulo}}`);
     expect(tex).toContain(`\\addcontentsline{toc}{chapter}{${titulo}}`);
   });

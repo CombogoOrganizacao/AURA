@@ -1,12 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 
-import { documentoCompleto, IMAGENS, imagensDoZip, PNG_1X1 } from "./__fixtures__/documento";
+import {
+  documentoComCincoNiveis,
+  documentoCompleto,
+  IMAGENS,
+  imagensDoZip,
+  PNG_1X1,
+} from "./__fixtures__/documento";
 import { gerarTex } from "./document";
 import { gerarZipTex } from "./zip";
 
@@ -53,6 +59,31 @@ describe("gerarTex — compilação com pdfLaTeX", () => {
         expect(resultado.status, `pdflatex falhou; log em ${join(pasta, "main.log")}`).toBe(0);
       }
       expect(existsSync(join(pasta, "main.pdf"))).toBe(true);
+    },
+    300_000,
+  );
+
+  // Fase 10 (10.1.4): com os níveis 4 e 5, o sumário e o corpo compilam e
+  // saem numerados até 1.1.1.1.1 (o `.toc` da segunda passada é a prova).
+  it.skipIf(!pdflatex)(
+    "o documento com os cinco níveis compila, e o sumário traz 1.1.1.1.1",
+    () => {
+      const pasta = mkdtempSync(join(tmpdir(), "aura-tex5-"));
+      mkdirSync(join(pasta, "figuras"));
+      writeFileSync(join(pasta, "figuras", "img1.png"), PNG_1X1);
+      writeFileSync(join(pasta, "main.tex"), gerarTex(documentoComCincoNiveis(), IMAGENS), "utf8");
+
+      const compilar = () =>
+        spawnSync(pdflatex!, ["-interaction=nonstopmode", "-halt-on-error", "main.tex"], {
+          cwd: pasta,
+          encoding: "utf8",
+        });
+      for (const resultado of [compilar(), compilar()]) {
+        expect(resultado.status, `pdflatex falhou; log em ${join(pasta, "main.log")}`).toBe(0);
+      }
+      const sumario = readFileSync(join(pasta, "main.toc"), "utf8");
+      expect(sumario).toMatch(/\\contentsline \{subsubsection\}\{\\numberline \{1\.1\.1\.1\}/);
+      expect(sumario).toMatch(/\\contentsline \{paragraph\}\{\\numberline \{1\.1\.1\.1\.1\}/);
     },
     300_000,
   );
