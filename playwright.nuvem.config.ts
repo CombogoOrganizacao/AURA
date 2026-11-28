@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 // de verdade; e `demo-aura`, que não existe fora do simulador.
 export default defineConfig({
   testDir: "./e2e-nuvem",
+  globalSetup: "./e2e-nuvem/aquecer.ts",
   // Cadastro, login e editor no mesmo teste, às vezes com duas contas: no
   // Firefox, com a suíte em paralelo, passam dos 30 s padrão.
   timeout: 90_000,

@@ -7,6 +7,26 @@ import { contaConfirmada, entrar, escrever, naNuvem, novoTrabalho, nuvem, uidDe 
 // Passo 9.7.4 — o mesmo trabalho mudou em dois computadores. Nada é sobrescrito:
 // a cópia de lá vai para o Histórico, e o aluno escolhe qual fica.
 
+// O console da página vai junto com o relatório quando o teste falha: estes
+// testes já falharam esperando a nuvem sem motivo visível (9.7.4 e 9.9).
+let consoleDaPagina: string[] = [];
+test.beforeEach(({ page }) => {
+  consoleDaPagina = [];
+  const inicio = Date.now();
+  page.on("console", (mensagem) =>
+    consoleDaPagina.push(`${Date.now() - inicio} ms ${mensagem.type()}: ${mensagem.text()}`),
+  );
+  page.on("requestfailed", (pedido) =>
+    consoleDaPagina.push(`${Date.now() - inicio} ms falhou: ${pedido.url().split("?")[0]}`),
+  );
+});
+test.afterEach(async ({}, info) => {
+  if (info.status !== info.expectedStatus) {
+    await info.attach("console", { body: consoleDaPagina.join("\n"), contentType: "text/plain" });
+    console.log(`CONSOLE DA PÁGINA:\n${consoleDaPagina.slice(-40).join("\n")}`);
+  }
+});
+
 const aviso = (page: Page) =>
   page.getByRole("status").filter({ hasText: "alterado em outro computador" });
 
