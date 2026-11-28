@@ -22,6 +22,7 @@ import type {
   NoInline,
   Secao,
 } from "../document/types";
+import { linhasDasAlineas } from "../document/elements/alineas";
 import { soTexto } from "../document/inline";
 import { formatarChamada, formatarChamadaNarrativa, type OpcoesChamada } from "./format/inText";
 import type { Referencia } from "./types";
@@ -115,6 +116,9 @@ function coletarDoNo(no: NoConteudo, local: LocalCitacao, saida: OcorrenciaCitac
       for (const linha of no.linhas) {
         for (const celula of linha.celulas) coletarDoInline(celula.content, local, saida);
       }
+      return;
+    case "alineas":
+      for (const linha of linhasDasAlineas(no)) coletarDoInline(linha.content, local, saida);
       return;
     case "figura":
     case "formula":

@@ -3,6 +3,7 @@ import type { JSONContent } from "@tiptap/core";
 import { lerAcrescimos, lerAtributosCitacao } from "../editor/marks/citation";
 import { atributosNoEditor } from "../editor/nodes/citacaoNarrativa";
 import { lerAtributosSugestao } from "../editor/marks/suggestion";
+import { alineasDasLinhas, linhasDasAlineas } from "./elements/alineas";
 import { normalizarMesclas } from "./elements/tabela";
 import type {
   CelulaTabela,
@@ -158,6 +159,24 @@ function paraNoConteudo(no: JSONContent): NoConteudo {
     // pessoa digitar o LaTeX.
     const { texto } = (no.attrs ?? {}) as { texto?: string };
     return { type: "formula", texto: texto ?? "" };
+  }
+  if (no.type === "alineas") {
+    // Fase 10: no editor, uma linha por nó `alinea`, com `subalinea` no
+    // atributo; no formato canônico, as subalíneas dentro do item
+    // (`alineasDasLinhas()`). Bloco sem linha nenhuma não existe no schema
+    // (`alinea+`); se chegar, é dado corrompido.
+    const linhas = (no.content ?? []).map((filho) => {
+      if (filho.type !== "alinea") {
+        throw new Error(`Nó inesperado dentro de alíneas: "${filho.type}" (esperava "alinea")`);
+      }
+      const conteudo = (filho.content ?? []).map(paraNoInline);
+      return {
+        subalinea: (filho.attrs as { subalinea?: boolean } | undefined)?.subalinea === true,
+        content: conteudo.length > 0 ? conteudo : undefined,
+      };
+    });
+    if (linhas.length === 0) throw new Error("Alíneas sem nenhum item");
+    return alineasDasLinhas(linhas);
   }
   throw new Error(`Nó de conteúdo ainda não suportado: "${no.type}"`);
 }
@@ -344,6 +363,20 @@ export function deNoConteudo(no: NoConteudo): JSONContent {
   if (no.type === "formula") {
     // Atômico como `figura`: um atributo só, nenhum `content`.
     return { type: "formula", attrs: { texto: no.texto } };
+  }
+
+  if (no.type === "alineas") {
+    return {
+      type: "alineas",
+      content: linhasDasAlineas(no).map((linha) => {
+        const inline = deConteudoInline(linha.content);
+        return {
+          type: "alinea",
+          attrs: { subalinea: linha.subalinea },
+          ...(inline ? { content: inline } : {}),
+        };
+      }),
+    };
   }
 
   const conteudo = deConteudoInline(no.content);

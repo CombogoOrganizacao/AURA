@@ -41,6 +41,7 @@ import { NotaRodape as NotaRodapeNode } from "@/core/editor/nodes/footnote";
 import { FormulaInline as FormulaInlineNode } from "@/core/editor/nodes/formulaInline";
 import { Figura as FiguraNode } from "@/core/editor/nodes/figure";
 import { Formula as FormulaNode } from "@/core/editor/nodes/formula";
+import { Alinea, Alineas } from "@/core/editor/nodes/alineas";
 import { CitacaoLonga } from "@/core/editor/nodes/longQuote";
 import { Secao as SecaoNode } from "@/core/editor/nodes/section";
 import { CelulaTabela, LinhaTabela, Tabela as TabelaNode } from "@/core/editor/nodes/table";
@@ -237,6 +238,9 @@ export function Editor({
       // mesmo padrão de `secao` (existe com round-trip completo desde muito
       // antes de "nova seção" ganhar UI, ver docs/to-do.md).
       CitacaoLonga,
+      // Alíneas e subalíneas (Fase 10, passo 10.2.2), pelo botão "Alíneas".
+      Alineas,
+      Alinea,
       // Figura e tabela (passo 3.6.3) — inseridas pela toolbar
       // (`Toolbar.tsx`), a tabela só no desktop. `linha_tabela`/
       // `celula_tabela` não têm node view próprio: são desenhadas pelo

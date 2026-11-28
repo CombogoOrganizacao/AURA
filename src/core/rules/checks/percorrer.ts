@@ -1,3 +1,4 @@
+import { linhasDasAlineas } from "../../document/elements/alineas";
 import { soTexto } from "../../document/inline";
 import type { AtributosCitacao, Documento, NoConteudo, NoInline } from "../../document/types";
 import { mesmaCitacao, type LocalCitacao } from "../../references/citacoes";
@@ -57,6 +58,11 @@ export function textoCorrido(no: NoConteudo): string {
     case "paragraph":
     case "citacao_longa":
       return textoInline(no.content);
+    // Uma linha por item, sem a marcação: "a)" não foi escrito pelo aluno.
+    case "alineas":
+      return linhasDasAlineas(no)
+        .map((linha) => textoInline(linha.content))
+        .join("\n");
     case "tabela":
       return no.linhas
         .flatMap((linha) => linha.celulas.map((celula) => textoInline(celula.content)))
@@ -106,6 +112,12 @@ export function citacoesLocalizadas(documento: Documento): CitacaoLocalizada[] {
           texto: textoInline(no.content),
           local: localDoNo(bloco.onde, indice),
         });
+      } else if (no.type === "alineas") {
+        // Como na tabela: o trecho seria de uma linha, não do nó, e o local é
+        // o bloco.
+        for (const linha of linhasDasAlineas(no)) {
+          saida.push(...marcasDoInline(linha.content, bloco.onde, indice, false));
+        }
       } else if (no.type === "tabela") {
         // Dentro da tabela o trecho não teria para onde apontar (a posição é
         // de uma célula, não do nó): o local é a tabela.

@@ -15,10 +15,12 @@ import { NORMAS } from "../standards/standards";
 // - `corpo` e `citacao_longa`: os dois estilos que a caixa sabe trocar;
 // - `celula`: texto de célula de tabela (12, como o corpo — ver o estilo
 //   `CelulaTabela` em `export/docx/styles.ts`), que não troca de estilo;
+// - `alinea`: item de alínea ou subalínea (Fase 10), 12 como o corpo, que
+//   não troca de estilo: deixa de ser alínea pelo botão "Alíneas";
 // - `misto`: a seleção pega blocos de estilos diferentes;
 // - `outro`: figura, fórmula ou tabela selecionada inteira.
 
-export type EstiloBloco = "corpo" | "citacao_longa" | "celula" | "misto" | "outro";
+export type EstiloBloco = "corpo" | "citacao_longa" | "celula" | "alinea" | "misto" | "outro";
 
 export interface EstiloDaSelecao {
   estilo: EstiloBloco;
@@ -32,11 +34,12 @@ function estiloDoNo(nome: string): EstiloBloco {
   if (nome === "paragraph") return "corpo";
   if (nome === "citacao_longa") return "citacao_longa";
   if (nome === "celula_tabela") return "celula";
+  if (nome === "alinea") return "alinea";
   return "outro";
 }
 
 function tamanhoDe(estilo: EstiloBloco): number | null {
-  if (estilo === "corpo" || estilo === "celula") return ABNT.fonte.tamanho;
+  if (estilo === "corpo" || estilo === "celula" || estilo === "alinea") return ABNT.fonte.tamanho;
   if (estilo === "citacao_longa") {
     return ABNT.citacaoLonga?.tamanhoFonte ?? ABNT.fonte.tamanhoCitacao ?? null;
   }

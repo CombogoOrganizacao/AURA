@@ -98,10 +98,15 @@ export function posicaoDaNota(doc: NoPM, posicao: number, ordem: number): number
   if (!bloco) return null;
   let vista = 0;
   let achada: number | null = null;
-  bloco.forEach((filho, deslocamento) => {
-    if (achada !== null || filho.type.name !== "nota_rodape") return;
+  // `descendants`, e não só os filhos: num bloco de alíneas, as notas estão
+  // dentro das linhas (Fase 10). As notas são numeradas por todas as linhas,
+  // como em `camposDoNo()` (language/findReplace.ts).
+  bloco.descendants((filho, deslocamento) => {
+    if (achada !== null) return false;
+    if (filho.type.name !== "nota_rodape") return true;
     if (vista === ordem) achada = posicao + 1 + deslocamento;
     vista += 1;
+    return false;
   });
   return achada;
 }

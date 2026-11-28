@@ -306,7 +306,7 @@ export interface NoAlineas {
 // src/core/editor/nodes/ (ver docs/schema-tiptap.md §7) — por ora cobre
 // parágrafo, citação longa, figura, tabela e fórmula. `lista` entra quando
 // for implementada.
-export type NoConteudo = NoParagrafo | NoCitacaoLonga | NoFigura | NoTabela | NoFormula;
+export type NoConteudo = NoParagrafo | NoCitacaoLonga | NoFigura | NoTabela | NoFormula | NoAlineas;
 
 export interface Secao {
   id: string;

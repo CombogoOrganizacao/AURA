@@ -85,6 +85,17 @@ function Bloco({ bloco, imagens }: { bloco: BlocoPrevia; imagens: ReadonlyMap<st
           <Trechos trechos={bloco.trechos} />
         </p>
       );
+    case "alineas":
+      return (
+        <ol className="pv-alineas">
+          {bloco.linhas.map((linha, i) => (
+            <li key={i} className={linha.subalinea ? "pv-alinea pv-subalinea" : "pv-alinea"}>
+              <span className="pv-marcador">{linha.marcador}</span>
+              <Trechos trechos={linha.trechos} />
+            </li>
+          ))}
+        </ol>
+      );
     case "citacaoLonga":
       return (
         <blockquote className="pv-citacao">

@@ -4,7 +4,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import type { OcorrenciaBusca } from "../language/findReplace";
-import { alvoNoEditor, posicaoDaNota, type AlvoNoEditor } from "./localizar";
+import { alvoNoEditor, posicaoDaNota, posicaoNoBloco, type AlvoNoEditor } from "./localizar";
 
 // A ponte entre a busca (src/core/language/findReplace.ts, passo 5.4.2) e o
 // editor — passo 5.4.3. Três peças, nenhuma com React:
@@ -54,7 +54,33 @@ function alvoDaOcorrencia(doc: NoPM, { onde, campo, inicio, fim }: OcorrenciaBus
       if (!tabela || tabela.alvo !== "no") return null;
       return trechoNaCelula(doc, tabela.posicao, campo.linha, campo.celula, inicio, fim);
     }
+    case "alinea": {
+      const bloco = alvoNoEditor(doc, { tipo: "bloco", onde, no: campo.no });
+      if (!bloco || bloco.alvo !== "no") return null;
+      return trechoNaAlinea(doc, bloco.posicao, campo.linha, inicio, fim);
+    }
   }
+}
+
+// A linha `linha` do bloco de alíneas (um nó `alinea` por linha, na ordem de
+// leitura). Como no parágrafo, `posicaoNoBloco()` pula as notas.
+function trechoNaAlinea(
+  doc: NoPM,
+  posicaoBloco: number,
+  linha: number,
+  inicio: number,
+  fim: number,
+): AlvoNoEditor | null {
+  const bloco = doc.nodeAt(posicaoBloco);
+  if (!bloco || bloco.type.name !== "alineas" || linha >= bloco.childCount) return null;
+  let posicao = posicaoBloco + 1;
+  for (let l = 0; l < linha; l++) posicao += bloco.child(l).nodeSize;
+  const noLinha = bloco.child(linha);
+  return {
+    alvo: "trecho",
+    de: posicao + 1 + posicaoNoBloco(noLinha, inicio, "inicio"),
+    ate: posicao + 1 + posicaoNoBloco(noLinha, Math.max(fim, inicio), "fim"),
+  };
 }
 
 function trechoNaCelula(

@@ -1,4 +1,4 @@
-import type { NoAlineas } from "../types";
+import type { ItemAlinea, NoAlineas, NoInline } from "../types";
 
 // Alíneas e subalíneas (Fase 10, passo 10.2.1). **Sem o PDF da NBR 6024**
 // (`docs/auditoria-abnt.md`): as regras vêm dos guias das bibliotecas da
@@ -55,4 +55,44 @@ export function validarAlineas(no: NoAlineas): ErroAlineas[] {
     }
   });
   return erros;
+}
+
+// O bloco em linhas, na ordem de leitura: cada alínea seguida das suas
+// subalíneas, com a marcação já derivada. É a forma que o editor guarda (um
+// nó `alinea` por linha, ver `src/core/editor/nodes/alineas.ts`), e a que a
+// prévia, os exportadores, a busca e as estatísticas percorrem.
+export interface LinhaDeAlinea {
+  marcador: string;
+  subalinea: boolean;
+  content: NoInline[] | undefined;
+}
+
+export function linhasDasAlineas(no: NoAlineas): LinhaDeAlinea[] {
+  return no.itens.flatMap((item, indice) => [
+    { marcador: marcadorDaAlinea(indice), subalinea: false, content: item.content },
+    ...(item.subalineas ?? []).map((sub) => ({
+      marcador: MARCADOR_SUBALINEA,
+      subalinea: true,
+      content: sub.content,
+    })),
+  ]);
+}
+
+// O caminho inverso: linhas com `subalinea` (a forma do editor) agrupadas sob
+// a alínea anterior. Uma subalínea sem alínea antes dela (a primeira linha do
+// bloco) vira alínea: a norma não prevê subalínea solta.
+export function alineasDasLinhas(
+  linhas: readonly { subalinea: boolean; content: NoInline[] | undefined }[],
+): NoAlineas {
+  const itens: ItemAlinea[] = [];
+  for (const linha of linhas) {
+    const conteudo = linha.content && linha.content.length > 0 ? { content: linha.content } : {};
+    const anterior = itens.at(-1);
+    if (linha.subalinea && anterior) {
+      (anterior.subalineas ??= []).push(conteudo);
+    } else {
+      itens.push(conteudo);
+    }
+  }
+  return { type: "alineas", itens };
 }

@@ -1,6 +1,7 @@
 import katex from "katex";
 
 import { gerarListaDeAbreviaturas } from "../../document/elements/abreviaturas";
+import { linhasDasAlineas } from "../../document/elements/alineas";
 import { gerarAnexos } from "../../document/elements/anexos";
 import { gerarApendices } from "../../document/elements/apendices";
 import { gerarCapa } from "../../document/elements/capa";
@@ -349,6 +350,19 @@ function bloco(no: NoConteudo, references: readonly Referencia[], imagens: Image
       return figura(no, imagens);
     case "tabela":
       return tabela(no, references);
+    // Provisório até o passo 10.2.4 (ambientes `alineas` e `subalineas`):
+    // cada linha como parágrafo, com a marcação escrita na frente.
+    case "alineas":
+      return linhasDasAlineas(no)
+        .map((linha) =>
+          paragrafo(
+            inlineLatex(
+              [{ type: "text", text: `${linha.marcador} ` }, ...(linha.content ?? [])],
+              references,
+            ),
+          ),
+        )
+        .join("\n");
   }
 }
 

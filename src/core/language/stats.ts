@@ -1,3 +1,4 @@
+import { linhasDasAlineas } from "../document/elements/alineas";
 import type { Documento, NoConteudo } from "../document/types";
 import { blocosEmOrdem, textoCorrido, textoInline } from "../rules/checks/percorrer";
 
@@ -80,6 +81,9 @@ function paragrafosDoNo(no: NoConteudo): string[] {
     case "paragraph":
     case "citacao_longa":
       return [textoCorrido(no)];
+    // Cada alínea e subalínea conta como um parágrafo, sem a marcação.
+    case "alineas":
+      return linhasDasAlineas(no).map((linha) => textoInline(linha.content));
     case "tabela":
       return [
         no.legenda,

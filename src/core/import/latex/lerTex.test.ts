@@ -27,6 +27,8 @@ function esperado(content: readonly NoConteudo[]): BlocoLido[] {
   return content
     .filter((no) => !(no.type === "paragraph" && !no.content?.length))
     .map((no) => {
+      // O leitor ainda não devolve alíneas (passo 10.2.5).
+      if (no.type === "alineas") throw new Error("alíneas no fixture");
       if (no.type !== "figura" && no.type !== "tabela") return no;
       const semId: Partial<typeof no> = { ...no };
       delete semId.id;

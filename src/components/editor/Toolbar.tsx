@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { novaFigura, novaFormula, novaTabela } from "@/core/document/factory";
 import { podeApagarSecao } from "@/core/editor/apagarSecao";
+import { alternarAlineas, naAlinea } from "@/core/editor/alineas";
 import { estiloDaSelecao, type EstiloBloco } from "@/core/editor/estiloDoBloco";
 import { cursorDepoisDoBloco, fimDoBlocoAtual } from "@/core/editor/caret";
 import { inserirNotaRodape, podeInserirNota } from "@/core/editor/nodes/footnote";
@@ -146,12 +147,12 @@ const NIVEIS: ReadonlyArray<{ nivel: NivelSecao; nomeIcone: NomeIcone; label: st
 // item aqui tem tooltip explicando o porquê (nunca só o nome do controle): é
 // o critério do passo, "nenhum controle desabilitado é focável sem indicação
 // do porquê". O motivo é o estado real do recurso, não uma fase do plano:
-// sublinhado e lista não têm nó no schema nem passo na v1, e o corpo já é
-// justificado pelo estilo (passo 3.3.2).
+// sublinhado não tem nó no schema, e o corpo já é justificado pelo estilo
+// (passo 3.3.2). A "Lista numerada" saiu daqui na Fase 10: virou o botão
+// "Alíneas", que é a lista que a NBR 6024 prevê.
 const CONTROLES_FUTUROS: ReadonlyArray<{ nome: NomeIcone; label: string }> = [
   { nome: "underline", label: "Sublinhado — ainda não disponível" },
   { nome: "align-justify", label: "Justificar — o corpo do texto já é justificado" },
-  { nome: "list-ordered", label: "Lista numerada — ainda não disponível" },
 ];
 
 const ROTULO_ESTILO: Record<"corpo" | "citacao_longa", string> = {
@@ -163,7 +164,7 @@ const ROTULO_ESTILO: Record<"corpo" | "citacao_longa", string> = {
 // título da seção não é um parágrafo neste schema (é atributo da seção, e o
 // nível muda pelos botões H1–H3), e legenda, célula e nota têm lugar próprio.
 function CaixaEstilo({ editor, estilo }: { editor: Editor; estilo: EstiloBloco }) {
-  if (estilo === "celula" || estilo === "outro") {
+  if (estilo === "celula" || estilo === "alinea" || estilo === "outro") {
     return (
       <Tooltip content="Este elemento tem estilo próprio, definido pela norma">
         <Select
@@ -172,7 +173,13 @@ function CaixaEstilo({ editor, estilo }: { editor: Editor; estilo: EstiloBloco }
           size="sm"
           className="w-[184px]"
           value={estilo}
-          options={[{ value: estilo, label: estilo === "celula" ? "Célula de tabela" : "—" }]}
+          options={[
+            {
+              value: estilo,
+              label:
+                estilo === "celula" ? "Célula de tabela" : estilo === "alinea" ? "Alínea" : "—",
+            },
+          ]}
         />
       </Tooltip>
     );
@@ -414,6 +421,30 @@ export function Toolbar({
           onClick={() => editor.chain().focus().toggleNode("citacao_longa", "paragraph").run()}
         >
           <Icon name="quote" size={16} />
+        </BotaoToolbar>
+        {/*
+        Alíneas (Fase 10, NBR 6024): transforma os parágrafos da seleção em
+        alíneas, ou o bloco de alíneas de volta em parágrafos. A letra e o
+        travessão são derivados; Enter cria o próximo item, Tab o torna
+        subalínea, Shift+Tab o devolve, Enter num item vazio sai.
+      */}
+        <BotaoToolbar
+          label={
+            alternarAlineas(editor.state)
+              ? "Alíneas — a), b), c) (Tab: subalínea; Enter num item vazio: sair)"
+              : "Alíneas — ponha o cursor num parágrafo do texto"
+          }
+          ativo={naAlinea(editor.state)}
+          disabled={!alternarAlineas(editor.state)}
+          onClick={() =>
+            editor
+              .chain()
+              .focus()
+              .command(({ state, dispatch }) => alternarAlineas(state, dispatch))
+              .run()
+          }
+        >
+          <Icon name="list-ordered" size={16} />
         </BotaoToolbar>
         {/*
         Citar só no desktop, como o cadastro de referências (4.5): citar é

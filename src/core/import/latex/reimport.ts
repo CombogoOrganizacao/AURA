@@ -455,6 +455,15 @@ function normalizar(content: readonly NoConteudo[]): unknown[] {
         ];
       case "formula":
         return [{ formula: no.texto.replace(/\s+/g, " ").trim() }];
+      case "alineas":
+        return [
+          {
+            alineas: no.itens.map((item) => [
+              inline(item.content),
+              (item.subalineas ?? []).map((sub) => inline(sub.content)),
+            ]),
+          },
+        ];
       case "figura":
         return [{ figura: [no.legenda.trim(), no.fonte.trim(), no.imagem] }];
       case "tabela":

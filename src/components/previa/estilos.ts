@@ -80,6 +80,37 @@ export function estilosDaPrevia(fonte: FonteTrabalho = "times"): string {
    Times e Arial): sem isto, 54/58, 229/242 e 234/242 parágrafos com o mesmo
    número de linhas; com isto, 56/58, 238/242 e 240/242 (8.8.6, 25/11/2026).
    Alinhado à esquerda, os dois já quebram igual: não é a fonte nem o kerning. */
+/* Alíneas (Fase 10): os recuos do editor (app/globals.css). A marcação ocupa
+   o vão do recuo deslocado: a letra a 1,25 cm, o texto a 2 cm; na subalínea,
+   o travessão a 2 cm e o texto a 2,5 cm. */
+.pv-alineas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pv-alinea {
+  margin: 0;
+  font-size: 12pt;
+  padding-left: 2cm;
+  text-indent: -0.75cm;
+  text-align: justify;
+  word-spacing: -0.048em;
+  orphans: 2;
+  widows: 2;
+}
+.pv-subalinea {
+  padding-left: 2.5cm;
+  text-indent: -0.5cm;
+}
+.pv-marcador {
+  display: inline-block;
+  width: 0.75cm;
+  text-indent: 0;
+}
+.pv-subalinea .pv-marcador {
+  width: 0.5cm;
+}
+
 .pv-paragrafo {
   margin: 0;
   font-size: 12pt;

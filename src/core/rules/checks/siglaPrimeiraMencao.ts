@@ -1,4 +1,5 @@
 import { padraoSigla } from "../../document/elements/abreviaturas";
+import { linhasDasAlineas } from "../../document/elements/alineas";
 import type { Documento } from "../../document/types";
 import type { LocalAchado, Verificacao } from "../compliance";
 import { localDoNo, textoInline } from "./percorrer";
@@ -36,6 +37,12 @@ function trechosDoCorpo(documento: Documento): Trecho[] {
           texto: textoInline(no.content),
           local: (inicio, fim) => localDoNo(onde, indice, { inicio, fim }),
         });
+      } else if (no.type === "alineas") {
+        // O trecho seria de uma linha, não do nó: o local é o bloco.
+        const local = () => localDoNo(onde, indice);
+        for (const linha of linhasDasAlineas(no)) {
+          trechos.push({ texto: textoInline(linha.content), local });
+        }
       } else if (no.type === "figura" || no.type === "tabela") {
         const local = () => localDoNo(onde, indice);
         trechos.push({ texto: no.legenda, local }, { texto: no.fonte, local });

@@ -1,4 +1,5 @@
-import type { Abreviatura, Metadados, NoConteudo, Secao } from "../types";
+import type { Abreviatura, Metadados, NoConteudo, NoInline, Secao } from "../types";
+import { linhasDasAlineas } from "./alineas";
 import { escaparRegex } from "./escaparRegex";
 
 // Lista de abreviaturas e siglas (NBR 14724) — passo 3.6.4.
@@ -48,9 +49,16 @@ function textoDoNo(no: NoConteudo): string[] {
       ),
     ];
   }
-  // A nota de rodapé entra: é texto do trabalho, e uma sigla usada só numa
-  // nota foi "utilizada no texto" tanto quanto no parágrafo (passo 6.1.3c).
-  return (no.content ?? []).map((inline) =>
+  if (no.type === "alineas") {
+    return linhasDasAlineas(no).flatMap((linha) => textosDoInline(linha.content));
+  }
+  return textosDoInline(no.content);
+}
+
+// A nota de rodapé entra: é texto do trabalho, e uma sigla usada só numa nota
+// foi "utilizada no texto" tanto quanto no parágrafo (passo 6.1.3c).
+function textosDoInline(content: readonly NoInline[] | undefined): string[] {
+  return (content ?? []).map((inline) =>
     inline.type === "nota_rodape" ? inline.texto : inline.type === "text" ? inline.text : "",
   );
 }

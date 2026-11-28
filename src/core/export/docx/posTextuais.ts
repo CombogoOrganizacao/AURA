@@ -11,6 +11,7 @@ import { trechosDaCitacaoLonga, trechosDoInline } from "../../document/elements/
 import type { Documento, ElementoPosTextual, NoConteudo } from "../../document/types";
 import { semVaziosNasPontas } from "../../document/vaziosNasPontas";
 import type { Referencia } from "../../references/types";
+import { paragrafosAlineas } from "./alineas";
 import { ABNT, entrelinha } from "./constants";
 import { paragrafoFormula } from "./formula";
 import { paragrafoTituloPosTextual } from "./preTextuais";
@@ -103,7 +104,11 @@ function blocoDeElemento(
 ): FileChild[] {
   return [
     paragrafoTituloPosTextual(textoTituloPosTextual(item).toLocaleUpperCase("pt-BR")),
-    ...semVaziosNasPontas(elemento.content).map((no) => paragrafoDeConteudo(no, references, notas)),
+    ...semVaziosNasPontas(elemento.content).flatMap((no) =>
+      no.type === "alineas"
+        ? paragrafosAlineas(no, references, notas)
+        : [paragrafoDeConteudo(no, references, notas)],
+    ),
   ];
 }
 

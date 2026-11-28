@@ -1,3 +1,4 @@
+import { linhasDasAlineas } from "../document/elements/alineas";
 import { soTexto } from "../document/inline";
 import type { Documento, Marca, NoConteudo, NoInline } from "../document/types";
 import type { LocalCitacao } from "../references/citacoes";
@@ -40,6 +41,11 @@ export type CampoTexto =
   // texto do parágrafo (conta zero caracteres nele, ver `NoNotaRodape`).
   | { tipo: "nota"; no: number; nota: number }
   | { tipo: "celula"; no: number; linha: number; celula: number }
+  // Linha de um bloco de alíneas (Fase 10): `linha` conta alíneas e
+  // subalíneas na ordem de leitura (`linhasDasAlineas()`), a mesma ordem dos
+  // nós `alinea` no editor. As notas das linhas são campos `nota` do bloco,
+  // numeradas em sequência por todas as linhas.
+  | { tipo: "alinea"; no: number; linha: number }
   | { tipo: "legenda"; no: number }
   | { tipo: "fonte"; no: number };
 
@@ -154,6 +160,25 @@ function camposDoNo(onde: LocalCitacao, no: NoConteudo, indice: number): CampoDo
       ];
     case "formula":
       return [];
+    case "alineas": {
+      const linhas = linhasDasAlineas(no);
+      return [
+        ...linhas.map((linha, ordem) => ({
+          onde,
+          campo: { tipo: "alinea" as const, no: indice, linha: ordem },
+          texto: juntar(linha.content),
+        })),
+        ...linhas
+          .flatMap((linha) =>
+            (linha.content ?? []).filter((inline) => inline.type === "nota_rodape"),
+          )
+          .map((nota, ordem) => ({
+            onde,
+            campo: { tipo: "nota" as const, no: indice, nota: ordem },
+            texto: nota.texto,
+          })),
+      ];
+    }
   }
 }
 
@@ -334,6 +359,31 @@ function trocarNoNo(
       };
     case "formula":
       return no;
+    case "alineas": {
+      // Na ordem de `linhasDasAlineas()`: cada item, depois as subalíneas dele.
+      let linha = 0;
+      let ordem = 0;
+      const trocar = <T extends { content?: NoInline[] }>(parte: T): T => {
+        const { content, ...resto } = parte;
+        const comNotas = content?.map((inline) =>
+          inline.type === "nota_rodape"
+            ? {
+                ...inline,
+                texto: emTexto(inline.texto, { tipo: "nota", no: indice, nota: ordem++ }),
+              }
+            : inline,
+        );
+        const novo = emTrechos(comNotas, { tipo: "alinea", no: indice, linha: linha++ });
+        return (novo ? { ...resto, content: novo } : resto) as T;
+      };
+      return {
+        ...no,
+        itens: no.itens.map((item) => {
+          const novo = trocar(item);
+          return item.subalineas ? { ...novo, subalineas: item.subalineas.map(trocar) } : novo;
+        }),
+      };
+    }
   }
 }
 

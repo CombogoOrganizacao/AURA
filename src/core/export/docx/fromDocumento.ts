@@ -35,6 +35,7 @@ import type {
   Secao,
 } from "../../document/types";
 import type { Referencia } from "../../references/types";
+import { paragrafosAlineas } from "./alineas";
 import { ABNT, entrelinha, fonteDocx } from "./constants";
 import { paragrafoImagem, type ImagensDoDocumento } from "./media";
 import { paragrafoFonte, paragrafoLegenda } from "./legenda";
@@ -275,6 +276,8 @@ function paragrafosDoCorpo(
         corpo.push(...blocosNumeravel(no, numero, imagens, documento.references));
       } else if (no.type === "formula") {
         corpo.push(paragrafoFormula(no));
+      } else if (no.type === "alineas") {
+        corpo.push(...paragrafosAlineas(no, documento.references, notas));
       } else {
         corpo.push(paragrafoCorpo(no, documento.references, notas));
       }
@@ -325,8 +328,7 @@ const GERADORES: Record<ElementoDocumento, GeradorDeBlocos> = {
       blocoListaDeAbreviaturas(gerarListaDeAbreviaturas(documento.metadados, documento.sections)),
     ),
   sumario: (documento) => blocoUnico(blocoSumario(entradasDoSumario(documento))),
-  corpo: (documento, imagens, notas) =>
-    blocoUnico(paragrafosDoCorpo(documento, imagens, notas)),
+  corpo: (documento, imagens, notas) => blocoUnico(paragrafosDoCorpo(documento, imagens, notas)),
   referencias: blocosDeReferencias,
   apendices: (documento, _imagens, notas) => blocosDeApendices(documento, notas),
   anexos: (documento, _imagens, notas) => blocosDeAnexos(documento, notas),

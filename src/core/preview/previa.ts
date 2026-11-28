@@ -2,6 +2,7 @@ import {
   TITULO_LISTA_ABREVIATURAS,
   gerarListaDeAbreviaturas,
 } from "../document/elements/abreviaturas";
+import { linhasDasAlineas } from "../document/elements/alineas";
 import { gerarAnexos } from "../document/elements/anexos";
 import { gerarApendices } from "../document/elements/apendices";
 import { gerarCapa } from "../document/elements/capa";
@@ -98,6 +99,12 @@ export type BlocoPrevia =
   // §6.3): resumo, listas, sumário, agradecimentos.
   | { tipo: "tituloPreTextual"; texto: string }
   | { tipo: "paragrafo"; trechos: Trecho[] }
+  // Alíneas e subalíneas (Fase 10): uma linha por item, com a marcação já
+  // derivada (`linhasDasAlineas()`).
+  | {
+      tipo: "alineas";
+      linhas: { marcador: string; subalinea: boolean; trechos: Trecho[] }[];
+    }
   | { tipo: "citacaoLonga"; trechos: Trecho[] }
   | {
       tipo: "figura";
@@ -162,6 +169,15 @@ function blocoDeConteudo(no: NoConteudo, contexto: Contexto): BlocoPrevia {
       };
     case "formula":
       return { tipo: "formula", texto: no.texto };
+    case "alineas":
+      return {
+        tipo: "alineas",
+        linhas: linhasDasAlineas(no).map((linha) => ({
+          marcador: linha.marcador,
+          subalinea: linha.subalinea,
+          trechos: trechosDoInline(linha.content, contexto.references),
+        })),
+      };
     case "figura":
       return {
         tipo: "figura",
