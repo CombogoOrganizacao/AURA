@@ -1,4 +1,4 @@
-import type { NoInline } from "../../document/types";
+import type { NivelSecao, NoInline } from "../../document/types";
 import {
   AMBIENTES_DE_RESUMO,
   lerItens,
@@ -381,11 +381,7 @@ export function lerResumosDoCorpo(
 // O que o aluno escreveu antes do texto: resumo, abstract, dedicatória,
 // agradecimentos e epígrafe. O resto (capa, folhas, listas) o AURA refaz, e
 // o aviso diz o que não foi trazido.
-function lerAmbientesPreTextuais(
-  ctx: ContextoInline,
-  lidos: MetadadosLidos,
-  idioma: IdiomaDoTex,
-) {
+function lerAmbientesPreTextuais(ctx: ContextoInline, lidos: MetadadosLidos, idioma: IdiomaDoTex) {
   const t = ctx.fonte.texto;
   const naoTrazidos = new Set<string>();
   const abre = /\\begin\s*\{([^{}]+)\}/g;
@@ -460,9 +456,19 @@ export function montarExterno({ fonte, itens }: ItensLidos, avisos: Aviso[]) {
   // depois do título acha o número (`alvosDosRotulos()`, rotulos.ts).
   const secaoDoTitulo = new Map<Item, SecaoLida>();
   const temCapitulo = itens.some((item) => item.tipo === "titulo" && item.comando === "chapter");
-  const niveis: Record<string, 1 | 2 | 3> = temCapitulo
-    ? { chapter: 1, section: 2, subsection: 3, subsubsection: 3 }
-    : { section: 1, subsection: 2, subsubsection: 3 };
+  // Até a seção quinária (Fase 10). Com capítulo (abnTeX2, report, book), o
+  // quinto nível é o `\paragraph` (`\subsubsubsection` no abnTeX2). Sem
+  // capítulo (article), `\section` é o 1 e o `\paragraph` é o 4.
+  const niveis: Record<string, NivelSecao> = temCapitulo
+    ? {
+        chapter: 1,
+        section: 2,
+        subsection: 3,
+        subsubsection: 4,
+        subsubsubsection: 5,
+        paragraph: 5,
+      }
+    : { section: 1, subsection: 2, subsubsection: 3, subsubsubsection: 4, paragraph: 4 };
   const topo = temCapitulo ? "chapter" : "section";
   const avisar = (pos: number, mensagem: string) =>
     avisos.push({ ...fonte.posicao(pos), mensagem });
@@ -532,12 +538,6 @@ export function montarExterno({ fonte, itens }: ItensLidos, avisos: Aviso[]) {
           }
           break;
         }
-        if (item.comando === "subsubsection" && temCapitulo) {
-          avisar(
-            item.pos,
-            `O AURA tem três níveis de seção: “${item.titulo}” (\\subsubsection) entrou como nível 3.`,
-          );
-        }
         if (item.estrela) {
           avisar(
             item.pos,
@@ -546,7 +546,7 @@ export function montarExterno({ fonte, itens }: ItensLidos, avisos: Aviso[]) {
         }
         secoes.push({
           id: null,
-          nivel: niveis[item.comando] ?? 3,
+          nivel: niveis[item.comando] ?? 5,
           titulo: item.titulo,
           content: [],
           ...fonte.posicao(item.pos),

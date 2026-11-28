@@ -398,11 +398,13 @@ function abrirTitulo(estado: Estado, no: Elemento) {
     return;
   }
 
-  const nivel = Math.min(nivelDoWord, 3) as NivelSecao;
-  if (nivelDoWord > 3) {
+  // Até a seção quinária (NBR 6024, Fase 10): Título 1 a 5 do Word entram no
+  // mesmo nível; do 6 em diante, no 5.
+  const nivel = Math.min(nivelDoWord, 5) as NivelSecao;
+  if (nivelDoWord > 5) {
     aviso(
       estado,
-      `O título “${titulo}” está em Título ${nivelDoWord} e entrou como seção de nível 3, o último que o AURA tem.`,
+      `O título “${titulo}” está em Título ${nivelDoWord} e entrou como seção de nível 5, o último que o AURA tem.`,
     );
   }
   const secao = novaSecao(titulo, nivel);

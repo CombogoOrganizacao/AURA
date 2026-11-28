@@ -394,7 +394,8 @@ function atribuirCampo(
 
 const TEXTUAL = /^\s*\\textual\s*$/;
 const POS_TEXTUAL = /^\s*\\postextual\s*$/;
-const TITULO_DE_SECAO = /^\s*\\(chapter|section|subsection|subsubsection)\b/;
+const TITULO_DE_SECAO =
+  /^\s*\\(chapter|section|subsection|subsubsection|subsubsubsection|paragraph)\b/;
 
 // O corpo em duas regiões: as seções (entre `\textual` e `\postextual`) e
 // os apêndices e anexos. O que vem antes de `\textual` é pré-textual,
@@ -528,11 +529,15 @@ function expandirInputs(
 
 // --- Montagem do AURA --------------------------------------------------------
 
+// Até a seção quinária (Fase 10). O AURA escreve `\subsubsubsection`, que no
+// abnTeX2 é o `\paragraph`: quem editou o `.tex` pode ter usado qualquer um.
 const NIVEL: Record<string, NivelSecao> = {
   chapter: 1,
   section: 2,
   subsection: 3,
-  subsubsection: 3,
+  subsubsection: 4,
+  subsubsubsection: 5,
+  paragraph: 5,
 };
 
 function montarSecoes({ fonte, itens }: ItensLidos, avisos: Aviso[]): SecaoLida[] {
@@ -557,12 +562,6 @@ function montarSecoes({ fonte, itens }: ItensLidos, avisos: Aviso[]): SecaoLida[
           );
         break;
       case "titulo": {
-        if (item.comando === "subsubsection") {
-          avisar(
-            item.pos,
-            `O AURA tem três níveis de seção: “${item.titulo}” (\\subsubsection) voltou como nível 3.`,
-          );
-        }
         let id = marcador?.id ?? null;
         if (id && vistos.has(id)) {
           avisar(item.pos, `Marcador repetido (${id}): “${item.titulo}” voltou como seção nova.`);

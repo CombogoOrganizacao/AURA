@@ -241,14 +241,18 @@ describe("lerTex: arquivo hostil não trava a aba", () => {
     ],
     ["itens demais", `\\begin{itemize}${"\\item a ".repeat(50_000)}\\end{itemize}`],
     ["células demais", `\\begin{tabular}{c}${"a & ".repeat(50_000)}\\end{tabular}`],
-  ])("%s", (_nome, paragrafo) => {
-    const inicio = performance.now();
-    const resultado = lerTex(comParagrafo(paragrafo));
-    expect(resultado.ok).toBe(true);
-    expect(performance.now() - inicio).toBeLessThan(orcamento);
-    // O tempo-limite do Vitest (5 s por padrão) também precisa da folga; com
-    // o dobro, quem acusa o estouro é a asserção acima, que diz quanto levou.
-  }, 2 * orcamento);
+  ])(
+    "%s",
+    (_nome, paragrafo) => {
+      const inicio = performance.now();
+      const resultado = lerTex(comParagrafo(paragrafo));
+      expect(resultado.ok).toBe(true);
+      expect(performance.now() - inicio).toBeLessThan(orcamento);
+      // O tempo-limite do Vitest (5 s por padrão) também precisa da folga; com
+      // o dobro, quem acusa o estouro é a asserção acima, que diz quanto levou.
+    },
+    2 * orcamento,
+  );
 
   it("chaves aninhadas demais entram como texto, com aviso", () => {
     const lido = ler(comParagrafo(`${"{".repeat(100)}x${"}".repeat(100)}`));
@@ -425,14 +429,26 @@ describe("lerTex: edição feita fora do AURA (§1.5)", () => {
     ]);
   });
 
-  it("\\subsubsection vira nível 3, com aviso", () => {
+  it("\\subsubsection e \\subsubsubsection (ou \\paragraph) voltam como os níveis 4 e 5, sem aviso", () => {
     const editado = tex.replace(
       "% AURA-SECTION: s-dev",
-      "\\subsubsection{Fundo}\n\n% AURA-SECTION: s-dev",
+      [
+        "\\subsection{Três}",
+        "\\subsubsection{Quatro}",
+        "\\subsubsubsection{Cinco}",
+        "\\paragraph{Outro cinco}",
+        "",
+        "% AURA-SECTION: s-dev",
+      ].join("\n"),
     );
     const lido = ler(editado);
-    expect(lido.secoes[2]).toMatchObject({ id: null, nivel: 3, titulo: "Fundo" });
-    expect(lido.avisos[0].mensagem).toMatch(/três níveis/);
+    expect(lido.secoes.slice(2, 6).map((secao) => [secao.nivel, secao.titulo])).toEqual([
+      [3, "Três"],
+      [4, "Quatro"],
+      [5, "Cinco"],
+      [5, "Outro cinco"],
+    ]);
+    expect(lido.avisos).toEqual([]);
   });
 
   it("\\cite com chave conhecida vira citação indireta sobre a frase anterior", () => {

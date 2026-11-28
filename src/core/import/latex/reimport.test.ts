@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { Documento } from "../../document/types";
-import { documentoCompleto, IMAGENS } from "../../export/latex/__fixtures__/documento";
+import {
+  documentoComCincoNiveis,
+  documentoCompleto,
+  IMAGENS,
+} from "../../export/latex/__fixtures__/documento";
 import { gerarTex } from "../../export/latex/document";
 import { lerTex } from "./lerTex";
 import { montarReimportacao } from "./reimport";
@@ -30,6 +34,15 @@ describe("montarReimportacao", () => {
     documento.sections.forEach((secao, indice) =>
       expect(secao.content).toBe(original.sections[indice].content),
     );
+  });
+
+  // Fase 10 (10.1.5): o ciclo com a quaternária e a quinária.
+  it("com os cinco níveis, exportar e importar devolve o mesmo documento", () => {
+    const cinco = documentoComCincoNiveis();
+    const { documento, relatorio } = reimportar(cinco, gerarTex(cinco, IMAGENS));
+    expect(relatorio.semMudancas).toBe(true);
+    expect(relatorio.avisos).toEqual([]);
+    expect(documento).toEqual(cinco);
   });
 
   it("o que o LaTeX perde sem ser edição não conta como mudança", () => {

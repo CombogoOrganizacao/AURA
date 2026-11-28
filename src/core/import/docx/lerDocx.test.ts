@@ -64,10 +64,17 @@ describe("lerDocx — títulos pelos estilos", () => {
     expect(lido.secoes[0].titulo).toBe("2020 em perspectiva");
   });
 
-  it("Título 4 em diante entra como nível 3, com aviso", () => {
-    const lido = lerDocx([h(1, "Um"), h(4, "Fundo")]);
-    expect(lido.secoes[1]).toMatchObject({ nivel: 3, titulo: "Fundo" });
-    expect(mensagens(lido)).toContain("Título 4 e entrou como seção de nível 3");
+  it("Título 4 e Título 5 entram como os níveis 4 e 5, sem aviso (Fase 10)", () => {
+    const lido = lerDocx([h(1, "Um"), h(2, "Dois"), h(3, "Três"), h(4, "Quatro"), h(5, "Cinco")]);
+    expect(lido.secoes.map((secao) => secao.nivel)).toEqual([1, 2, 3, 4, 5]);
+    expect(lido.secoes[4].titulo).toBe("Cinco");
+    expect(lido.avisos).toEqual([]);
+  });
+
+  it("Título 6 em diante entra como nível 5, com aviso", () => {
+    const lido = lerDocx([h(1, "Um"), h(2, "Dois"), h(3, "Três"), h(4, "Quatro"), h(6, "Seis")]);
+    expect(lido.secoes[4]).toMatchObject({ nivel: 5, titulo: "Seis" });
+    expect(mensagens(lido)).toContain("Título 6 e entrou como seção de nível 5");
   });
 
   it("parágrafo curto todo em negrito é possível título, nunca seção", () => {

@@ -179,6 +179,70 @@ describe("TCC no modelo do abnTeX2", () => {
 });
 
 describe("outros formatos de fora", () => {
+  // Fase 10 (10.1.5): até a seção quinária. Com capítulo, o quinto nível é o
+  // `\paragraph` (ou `\subsubsubsection`, o nome do abnTeX2); sem capítulo,
+  // o `\paragraph` é o 4 e o `\subparagraph` fica sem nível.
+  it("com capítulo: \\subsubsection é 4, \\paragraph e \\subsubsubsection são 5", () => {
+    const lido = ler(
+      [
+        "\\documentclass{abntex2}",
+        "\\begin{document}",
+        "\\chapter{Um}",
+        "\\section{Dois}",
+        "\\subsection{Três}",
+        "\\subsubsection{Quatro}",
+        "\\paragraph{Cinco}",
+        "Texto.",
+        "\\subsubsubsection{Outro cinco}",
+        "\\subparagraph{Seis}",
+        "Mais.",
+        "\\end{document}",
+      ].join("\n"),
+    );
+    expect(lido.secoes.map((secao) => [secao.nivel, secao.titulo])).toEqual([
+      [1, "Um"],
+      [2, "Dois"],
+      [3, "Três"],
+      [4, "Quatro"],
+      [5, "Cinco"],
+      [5, "Outro cinco"],
+    ]);
+    expect(lido.secoes[5].content[0]).toEqual({
+      type: "paragraph",
+      content: [{ type: "text", text: "Seis", marks: [{ type: "negrito" }] }],
+    });
+    const mensagens = lido.avisos.map((aviso) => aviso.mensagem);
+    expect(mensagens).toContain(
+      "\\subparagraph{Seis}: o AURA vai até a seção quinária, e ele virou um parágrafo em negrito.",
+    );
+    expect(mensagens.join("\n")).not.toMatch(/três níveis/);
+  });
+
+  it("sem capítulo (article): \\paragraph é 4 e \\part fica sem nível", () => {
+    const lido = ler(
+      [
+        "\\documentclass{article}",
+        "\\begin{document}",
+        "\\section{Um}",
+        "\\part{Parte}",
+        "\\subsection{Dois}",
+        "\\subsubsection{Três}",
+        "\\paragraph{Quatro}",
+        "Texto.",
+        "\\end{document}",
+      ].join("\n"),
+    );
+    expect(lido.secoes.map((secao) => [secao.nivel, secao.titulo])).toEqual([
+      [1, "Um"],
+      [2, "Dois"],
+      [3, "Três"],
+      [4, "Quatro"],
+    ]);
+    expect(lido.avisos.map((aviso) => aviso.mensagem)).toContain(
+      "\\part{Parte}: o AURA não tem nível acima do capítulo, e ele virou um parágrafo em negrito.",
+    );
+  });
+
   it("classe article: \\section é nível 1, e \\title/\\author/\\date dão os dados", () => {
     const lido = ler(
       [

@@ -37,9 +37,13 @@ export const MAPA_DE_ESTILOS: readonly string[] = [
   "p[style-name='Título 1'] => h1:fresh",
   "p[style-name='Título 2'] => h2:fresh",
   "p[style-name='Título 3'] => h3:fresh",
+  "p[style-name='Título 4'] => h4:fresh",
+  "p[style-name='Título 5'] => h5:fresh",
   "p[style-name='Titulo 1'] => h1:fresh",
   "p[style-name='Titulo 2'] => h2:fresh",
   "p[style-name='Titulo 3'] => h3:fresh",
+  "p[style-name='Titulo 4'] => h4:fresh",
+  "p[style-name='Titulo 5'] => h5:fresh",
   // O sumário e as listas que o Word monta: o AURA os refaz do texto.
   "p[style-name^='toc'] =>",
   "p[style-name='table of figures'] =>",

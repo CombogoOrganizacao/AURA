@@ -86,7 +86,17 @@ export interface ItensLidos {
 // inteiro de um `.tex` de fora (6.2.5), com as mudanças de parte.
 export type ModoLeitura = "textual" | "posTextual" | "externo";
 
-const COMANDOS_DE_TITULO = new Set(["chapter", "section", "subsection", "subsubsection"]);
+// `subsubsubsection` é o quinto nível do abnTeX2 (o `\paragraph` com outro
+// nome). O `\paragraph` é título também: o nível de cada um é decidido na
+// montagem (`lerTex.ts`, `externo.ts`), que sabe se há capítulo.
+const COMANDOS_DE_TITULO = new Set([
+  "chapter",
+  "section",
+  "subsection",
+  "subsubsection",
+  "subsubsubsection",
+  "paragraph",
+]);
 const PARTE = new Set(["postextual", "backmatter"]);
 const CONTEXTO: Record<string, QualPosTextual> = {
   apendices: "APENDICE",
@@ -107,7 +117,7 @@ export const AMBIENTES_DE_RESUMO = new Set(["resumo", "abstract", "keywords", "I
 
 // Começo de linha que encerra o parágrafo em curso.
 const INICIO_DE_BLOCO =
-  /^[ \t]*(% AURA-|\\(chapter|section|subsection|subsubsection|paragraph|subparagraph|part|pretextualchapter|phantomsection|postextual|backmatter|apendices|anexos|partapendices|partanexos|appendix|keywords)(?![a-zA-Z])|\\begin\{|\\end\{(apendicesenv|anexosenv)\}|\\\[|\$\$)/;
+  /^[ \t]*(% AURA-|\\(chapter|section|subsection|subsubsection|subsubsubsection|paragraph|subparagraph|part|pretextualchapter|phantomsection|postextual|backmatter|apendices|anexos|partapendices|partanexos|appendix|keywords)(?![a-zA-Z])|\\begin\{|\\end\{(apendicesenv|anexosenv)\}|\\\[|\$\$)/;
 
 export function lerItens(
   ctx: ContextoInline,
@@ -200,9 +210,10 @@ export function lerItens(
         }
       }
 
-      // Abaixo do terceiro nível (e `\part`, acima do primeiro): o AURA não
-      // tem esse título, e ele vira um parágrafo em negrito.
-      if (nome === "paragraph" || nome === "subparagraph" || nome === "part") {
+      // `\subparagraph` (abaixo do quinto nível) e `\part` (acima do
+      // primeiro): o AURA não tem esse título, e ele vira um parágrafo em
+      // negrito.
+      if (nome === "subparagraph" || nome === "part") {
         const estrela = t[depois] === "*" ? 1 : 0;
         const opcional = lerOpcional(t, depois + estrela, fim);
         const grupo = lerGrupo(t, opcional?.depois ?? depois + estrela, fim);
@@ -210,7 +221,9 @@ export function lerItens(
           const titulo = textoPlano(ctx, grupo.inicio, grupo.fim, "o título", { titulo: true });
           avisar(
             i,
-            `\\${nome}{${titulo}}: o AURA tem três níveis de seção, e ele virou um parágrafo em negrito.`,
+            nome === "part"
+              ? `\\part{${titulo}}: o AURA não tem nível acima do capítulo, e ele virou um parágrafo em negrito.`
+              : `\\subparagraph{${titulo}}: o AURA vai até a seção quinária, e ele virou um parágrafo em negrito.`,
           );
           if (titulo) {
             itens.push({
