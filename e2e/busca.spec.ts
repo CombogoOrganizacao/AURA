@@ -192,8 +192,12 @@ test("o realce não é persistido no documento", async ({ page }) => {
   await page.keyboard.press("End");
   await page.keyboard.type(" Fim.");
   await expect(realces).toHaveCount(3);
+  // O autosave grava 4 s depois da última tecla: os 5 s padrão deixavam 1 s de
+  // folga, e com a suíte em paralelo não bastava (28/11/2026).
   await expect
-    .poll(async () => JSON.stringify(await documentoSalvo(page, documento.id)))
+    .poll(async () => JSON.stringify(await documentoSalvo(page, documento.id)), {
+      timeout: 10_000,
+    })
     .toContain("Fim.");
 
   const salvo = JSON.stringify(await documentoSalvo(page, documento.id));
