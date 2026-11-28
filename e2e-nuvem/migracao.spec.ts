@@ -6,9 +6,11 @@ import {
   cadastrar,
   confirmarEmail,
   entrar,
-  escrever,
+  idsSemConta,
+  mudarSemConta,
   naNuvem,
   novoEmail,
+  semearSemConta,
   SIMULADOR_BANCO,
   uidDe,
 } from "./apoio";
@@ -20,44 +22,9 @@ const oferta = (page: Page) =>
   page.getByRole("status").filter({ hasText: "não estão em nenhuma conta" });
 const linhas = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("link") });
 
-// Cria, sem conta, um trabalho com esse título e esse texto. Devolve o id.
-async function semConta(page: Page, titulo: string, texto: string) {
-  await page.goto("/documentos");
-  await page.getByRole("button", { name: "Novo documento" }).click();
-  await page.waitForURL(/\/documento\//);
-  const id = new URL(page.url()).pathname.split("/").pop()!;
-  await escrever(page, texto);
-  await page.getByRole("link", { name: "Voltar aos documentos" }).click();
-  await page.waitForURL("/documentos");
-  await page.getByRole("button", { name: /^Renomear Documento sem título/ }).click();
-  const janela = page.getByRole("dialog");
-  await janela.getByRole("textbox").fill(titulo);
-  await janela.getByRole("button", { name: "Renomear" }).click();
-  await expect(janela).toHaveCount(0);
-  // A janela fecha antes de gravar; o nome aparece na lista quando a gravação
-  // termina. Sair antes disso perderia o nome.
-  await expect(linhas(page).filter({ hasText: titulo })).toHaveCount(1);
-  return id;
-}
-
-// Os ids que estão no banco sem conta deste navegador.
-function idsSemConta(page: Page): Promise<string[]> {
-  return page.evaluate(
-    () =>
-      new Promise<string[]>((resolver, recusar) => {
-        const pedido = indexedDB.open("aura");
-        pedido.onerror = () => recusar(pedido.error);
-        pedido.onsuccess = () => {
-          const banco = pedido.result;
-          const leitura = banco.transaction("documentos").objectStore("documentos").getAllKeys();
-          leitura.onsuccess = () => {
-            banco.close();
-            resolver((leitura.result as string[]).sort());
-          };
-        };
-      }),
-  );
-}
+// Os trabalhos sem conta são de antes da conta obrigatória (9.9.3): o teste os
+// põe direto no banco do navegador.
+const semConta = semearSemConta;
 
 async function entrarConfirmado(page: Page) {
   const email = novoEmail();
@@ -104,13 +71,8 @@ test("leva só o marcado; a cópia sem conta sai depois de conferida na nuvem", 
   await expect(linhas(page)).toHaveCount(1);
   await expect(oferta(page)).toHaveCount(0);
 
-  // Sem conta, o de outra pessoa continua lá, inteiro.
-  await page.getByRole("button", { name: "Conta" }).click();
-  await page.getByRole("menuitem", { name: "Sair" }).click();
-  await page.waitForURL("/entrar");
-  await page.goto("/documentos");
-  await expect(linhas(page)).toHaveCount(1);
-  await expect(linhas(page)).toContainText("De outra pessoa");
+  // O de outra pessoa continua no navegador, sem conta.
+  expect(await idsSemConta(page)).toEqual([deOutro]);
 });
 
 test("sem rede, nada sem conta é apagado; com a rede, termina", async ({ context, page }) => {
@@ -172,17 +134,14 @@ test("a cópia sem conta que mudou depois de levada fica", async ({ page }) => {
   await oferta(page).getByRole("button", { name: "Levar para minha conta" }).click();
   await expect(linhas(page)).toContainText("Meu TCC");
 
-  // Alguém, sem conta, continua na cópia daqui.
+  // A cópia sem conta muda depois de levada (alguém no AURA de antes).
+  await mudarSemConta(page, meu, "Continuado sem conta");
+
+  // A nuvem aceita; a cópia da conta sobe, e a sem conta fica.
+  await page.unroute(recusar);
   await page.getByRole("button", { name: "Conta" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL("/entrar");
-  await page.goto(`/documento/${meu}`);
-  await escrever(page, " Continuado sem conta.");
-  await page.getByRole("link", { name: "Voltar aos documentos" }).click();
-  await page.waitForURL("/documentos");
-
-  // De volta à conta, a nuvem aceita; a cópia da conta sobe, e a sem conta fica.
-  await page.unroute(recusar);
   await entrar(page, email);
   await expect
     .poll(async () => (await naNuvem(uid, meu))?.titulo, { timeout: 30_000 })

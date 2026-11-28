@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { baixar } from "@/components/editor/baixarArquivo";
@@ -27,11 +27,6 @@ export default function ContaPage() {
   const [janela, setJanela] = useState(false);
   const [senha, setSenha] = useState("");
   const [falhaExcluir, setFalhaExcluir] = useState<string | null>(null);
-
-  const fora = sessao.situacao === "fora";
-  useEffect(() => {
-    if (fora && !excluindo) router.replace("/entrar");
-  }, [fora, excluindo, router]);
 
   if (sessao.situacao !== "dentro") {
     return (

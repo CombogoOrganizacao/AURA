@@ -160,9 +160,9 @@ test("cadastro com e-mail já usado não entra na conta nem diz que ela existe",
   await cadastrar(page, email, "Outra Pessoa");
   await expect(page.getByText(/Não foi possível criar a conta com esses dados/)).toBeVisible();
   await expect(page).toHaveURL(/\/cadastrar$/);
+  // Ninguém entrou: os trabalhos levam a Entrar (conta obrigatória, 9.9.3).
   await page.goto("/documentos");
-  await page.getByRole("button", { name: "Conta" }).click();
-  await expect(page.getByRole("menuitem", { name: "Entrar" })).toBeVisible();
+  await page.waitForURL("/entrar");
 });
 
 test("o cadastro aponta o que falta, e nada é enviado", async ({ page }) => {
@@ -247,8 +247,12 @@ test("manter conectado: marcado, fica; desmarcado, acaba com o navegador", async
     // Fechar e abrir: uma aba nova não herda o `sessionStorage`.
     const outra = await primeiro.newPage();
     await outra.goto("/documentos");
-    await outra.getByRole("button", { name: "Conta" }).click();
-    await expect(outra.getByRole("menuitem", { name: manter ? "Sair" : "Entrar" })).toBeVisible();
+    if (manter) {
+      await outra.getByRole("button", { name: "Conta" }).click();
+      await expect(outra.getByRole("menuitem", { name: "Sair" })).toBeVisible();
+    } else {
+      await outra.waitForURL("/entrar");
+    }
     await outra.close();
     await sair(pagina);
   }
@@ -274,7 +278,7 @@ test("sair numa aba vale para as outras", async ({ context }) => {
   await expect(b.getByRole("menuitem", { name: "Sair" })).toBeVisible();
 
   await sair(a);
-  await expect(b.getByRole("menuitem", { name: "Entrar" })).toBeVisible({ timeout: 15_000 });
+  await b.waitForURL("/entrar", { timeout: 15_000 });
 });
 
 test("a senha e o e-mail não vão para o endereço nem para o console", async ({ page }) => {

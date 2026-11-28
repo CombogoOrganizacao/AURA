@@ -1,3 +1,4 @@
+import { ExigeConta } from "@/components/conta/ExigeConta";
 import { PorConta } from "@/components/conta/PorConta";
 import { DocumentoEditor } from "@/components/documento/DocumentoEditor";
 
@@ -17,8 +18,10 @@ export default async function DocumentoPage(props: PageProps<"/documento/[id]">)
   const { id } = await props.params;
 
   return (
-    <PorConta sairAoTrocar>
-      <DocumentoEditor documentoId={id} />
-    </PorConta>
+    <ExigeConta>
+      <PorConta sairAoTrocar>
+        <DocumentoEditor documentoId={id} />
+      </PorConta>
+    </ExigeConta>
   );
 }

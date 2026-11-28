@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { idsSemConta, semearSemConta } from "./apoio";
+
 // Passo 9.6 — um banco local por conta: computador de laboratório, o mesmo
 // navegador, um aluno depois do outro.
 
@@ -72,21 +74,31 @@ test("um aluno não vê o trabalho do outro, nem pelo endereço, e o de cada um 
 test("o que estava no navegador sem conta não aparece na conta, e não se perde", async ({
   page,
 }) => {
-  const endereco = await escrever(page, "Escrito sem conta.");
+  const id = await semearSemConta(page, "Sem conta", "Escrito sem conta.");
   await cadastrar(page, novoEmail());
   await expect(page.getByText("Nenhum documento ainda.")).toBeVisible();
   await sair(page);
+  expect(await idsSemConta(page)).toEqual([id]);
+});
 
-  await page.goto("/documentos");
-  await expect(linhas(page)).toHaveCount(1);
-  await page.goto(endereco);
-  await expect(page.locator(".ProseMirror")).toContainText("Escrito sem conta.");
+test("conta obrigatória: sem ninguém, os trabalhos levam a Entrar", async ({ page }) => {
+  const id = await semearSemConta(page, "Sem conta", "Escrito sem conta.");
+  for (const rota of ["/documentos", `/documento/${id}`, "/conta"]) {
+    await page.goto(rota);
+    await page.waitForURL("/entrar");
+    await expect(page.getByText("Escrito sem conta.")).toHaveCount(0);
+  }
+  // A página inicial e a Central de editais continuam abertas.
+  for (const rota of ["/", "/editais"]) {
+    await page.goto(rota);
+    await expect(page).toHaveURL(rota);
+  }
 });
 
 test("ao recarregar com conta, o trabalho de antes não aparece nem por um instante", async ({
   page,
 }) => {
-  await escrever(page, "Escrito sem conta.");
+  await semearSemConta(page, "Sem conta", "Escrito sem conta.");
   await cadastrar(page, novoEmail());
   await page.addInitScript(() => {
     const visto: number[] = ((window as unknown as { visto: number[] }).visto = []);
@@ -127,7 +139,7 @@ test("sair em outra aba: a lista some junto, mesmo com o outro banco demorando",
   await cadastrar(a, novoEmail());
   await escrever(a, "Da conta.");
   // O banco sem conta abre devagar, e cada mudança da tela é anotada: quantas
-  // linhas havia quando o menu já mostrava que não há ninguém.
+  // linhas havia depois que o "Sair" sumiu do menu (a conta saiu).
   await a.addInitScript(() => {
     const abrir = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function (nome: string, versao?: number) {
@@ -140,11 +152,11 @@ test("sair em outra aba: a lista some junto, mesmo com o outro banco demorando",
       return pedido;
     };
     const visto: number[] = ((window as unknown as { visto: number[] }).visto = []);
+    let armado = false;
     new MutationObserver(() => {
       const itens = [...document.querySelectorAll("[role=menuitem]")];
-      if (itens.some((item) => item.textContent === "Entrar")) {
-        visto.push(document.querySelectorAll("tbody tr").length);
-      }
+      if (itens.some((item) => item.textContent?.includes("Sair"))) armado = true;
+      else if (armado) visto.push(document.querySelectorAll("tbody tr").length);
     }).observe(document, { childList: true, subtree: true });
   });
   await a.goto("/documentos");
@@ -156,15 +168,15 @@ test("sair em outra aba: a lista some junto, mesmo com o outro banco demorando",
   await b.goto("/documentos");
   await sair(b);
 
-  await expect(a.getByRole("menuitem", { name: "Entrar" })).toBeVisible();
-  await expect(a.getByText("Nenhum documento ainda.")).toBeVisible();
+  // A conta é obrigatória (9.9.3): a outra aba vai para Entrar.
+  await a.waitForURL("/entrar");
   const visto = await a.evaluate(() => (window as unknown as { visto: number[] }).visto);
   expect(visto.length).toBeGreaterThan(0);
   expect(Math.max(...visto)).toBe(0);
 });
 
 test("sem saber quem está, nenhum trabalho abre", async ({ page }) => {
-  const endereco = await escrever(page, "Escrito sem conta.");
+  const endereco = `/documento/${await semearSemConta(page, "Sem conta", "Escrito sem conta.")}`;
   await page.waitForLoadState("networkidle");
   await page.route("**/_next/static/chunks/**", async (rota) => {
     const resposta = await rota.fetch();
