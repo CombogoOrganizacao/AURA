@@ -68,7 +68,13 @@ export function uidDe(page: Page): Promise<string> {
             .getAll();
           leitura.onsuccess = () => {
             banco.close();
-            resolver(leitura.result[0].value.uid as string);
+            // Pode haver outros registros (o tipo de persistência, por exemplo):
+            // o do usuário é o que tem `uid`.
+            const usuario = (leitura.result as { value?: { uid?: string } }[]).find(
+              (registro) => typeof registro.value?.uid === "string",
+            );
+            if (usuario) resolver(usuario.value!.uid!);
+            else recusar(new Error("Ninguém conectado nesta página."));
           };
           leitura.onerror = () => recusar(leitura.error);
         };
