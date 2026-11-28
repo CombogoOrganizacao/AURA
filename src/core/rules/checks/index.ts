@@ -14,6 +14,7 @@ import { ilustracaoCitada, ilustracaoComFonte, ilustracaoComTitulo } from "./ilu
 import { posTextualComTitulo } from "./posTextualComTitulo";
 import { palavrasChaveMinusculas, resumoExtensao, resumoParagrafoUnico } from "./resumoForma";
 import { resumoEstrangeiro, resumoVernaculo } from "./resumos";
+import { secaoComTexto } from "./secaoComTexto";
 import { siglaPrimeiraMencao } from "./siglaPrimeiraMencao";
 
 // Registro das regras de verificação — passo 5.2.2. A ordem é a do documento
@@ -34,6 +35,7 @@ export const VERIFICACOES: readonly Verificacao[] = [
   resumoExtensao,
   palavrasChaveMinusculas,
   corpoPresente,
+  secaoComTexto,
   siglaPrimeiraMencao,
   ilustracaoCitada,
   ilustracaoComFonte,
