@@ -10,6 +10,7 @@ import { ErroNuvem, type CodigoErroNuvem } from "./erros";
 import {
   criarEstadosEmMemoria,
   criarPendenciasEmMemoria,
+  chaveDaPendencia,
   criarSincronia,
   ESPERA_COTA_MS,
   ESPERA_NUVEM_MS,
@@ -17,6 +18,7 @@ import {
   JANELA_AO_SAIR_MS,
   NOME_COPIA_DE_OUTRO,
   NOME_COPIA_DESTE,
+  podeApagarSemConta,
   type EstadosSincronia,
   type Sincronia,
   type SituacaoNuvem,
@@ -1159,5 +1161,76 @@ describe("imagens, versões nomeadas e presets também vão (9.7.5)", () => {
     expect(nuvem.presets.size).toBe(0);
     await vi.advanceTimersByTimeAsync(ESPERA_COTA_MS);
     expect(nuvem.presets.size).toBe(1);
+  });
+});
+
+describe("trazido de sem conta: conferir na nuvem antes de apagar a cópia (9.8)", () => {
+  // O que `migrarTrabalho` deixa: o trabalho aqui, pendente, e a fila.
+  async function trazido() {
+    const documento = trabalho("Meu TCC");
+    await local.salvarDocumento(documento);
+    await local.salvarImagem(imagemDe(documento.id));
+    const nomeada = await local.salvarVersao(documento, "Banca");
+    await estados.gravar({ id: documento.id, base: 0, alterado: 1, subido: 0, migradoEm: 1000 });
+    let ordem = 1;
+    for (const pendencia of [
+      { tipo: "imagem" as const, documentoId: documento.id, id: "i1" },
+      { tipo: "versao" as const, documentoId: documento.id, id: nomeada.id },
+    ]) {
+      await pendencias.adicionar({ chave: chaveDaPendencia(pendencia), ordem: ordem++, pendencia });
+    }
+    return documento;
+  }
+
+  it("antes de subir, não; depois de subir tudo e reler, sim", async () => {
+    const documento = await trazido();
+    expect(await sincronia.confirmarNaNuvem(documento.id)).toBe(false);
+    await sincronia.retomar();
+    await assentar();
+    expect(nuvem.imagens.size).toBe(1);
+    expect(nuvem.versoes.get(documento.id)?.size).toBe(1);
+    const leituras = nuvem.chamadas.carregar;
+    expect(await sincronia.confirmarNaNuvem(documento.id)).toBe(true);
+    expect(nuvem.chamadas.carregar).toBe(leituras + 1);
+  });
+
+  it("com a imagem ainda na fila, não", async () => {
+    const documento = await trazido();
+    const salvarImagem = nuvem.salvarImagem.bind(nuvem);
+    nuvem.salvarImagem = async () => {
+      throw new ErroNuvem("sem-rede");
+    };
+    await sincronia.retomar();
+    await assentar();
+    expect(await sincronia.confirmarNaNuvem(documento.id)).toBe(false);
+    nuvem.salvarImagem = salvarImagem;
+  });
+
+  it("se a nuvem tem outra coisa, ou não responde, não", async () => {
+    const documento = await trazido();
+    await sincronia.retomar();
+    await assentar();
+    nuvem.falharCom("sem-rede");
+    expect(await sincronia.confirmarNaNuvem(documento.id)).toBe(false);
+    nuvem.falharCom(null);
+    nuvem.deOutroComputador(com(documento, "mudou lá"));
+    expect(await sincronia.confirmarNaNuvem(documento.id)).toBe(false);
+  });
+
+  it("mudado aqui depois de subir: não", async () => {
+    const documento = await trazido();
+    await sincronia.retomar();
+    await assentar();
+    await sincronia.adaptador.salvarDocumento(com(documento, "segue"));
+    expect(await sincronia.confirmarNaNuvem(documento.id)).toBe(false);
+  });
+
+  it("podeApagarSemConta: só o trazido, e só se a cópia sem conta não mudou depois", () => {
+    const estado = { id: "d", base: 1, alterado: 1, subido: 1, migradoEm: 1000 };
+    expect(podeApagarSemConta(estado, new Date(1000))).toBe(true);
+    expect(podeApagarSemConta(estado, new Date(999))).toBe(true);
+    expect(podeApagarSemConta(estado, new Date(1001))).toBe(false);
+    expect(podeApagarSemConta({ ...estado, migradoEm: undefined }, new Date(0))).toBe(false);
+    expect(podeApagarSemConta(null, new Date(0))).toBe(false);
   });
 });

@@ -53,6 +53,10 @@ export interface EstadoTrabalho {
   conflito?: number;
   // Excluído aqui; falta excluir na nuvem, se ela ainda estiver em `base`.
   excluido?: boolean;
+  // Trazido de um trabalho sem conta deste navegador (passo 9.8): quando aquela
+  // cópia foi gravada pela última vez antes de vir. Se ela mudou depois, não é
+  // apagada (`podeApagarSemConta`).
+  migradoEm?: number;
 }
 
 export interface EstadosSincronia {
@@ -153,7 +157,20 @@ export interface Sincronia {
   // Conflito: fica o de lá. O daqui vai para o histórico. Devolve o trabalho
   // que passou a valer, para a tela o mostrar.
   usarOutro(id: string): Promise<Documento>;
+  // Se a nuvem tem exatamente o que está aqui, relido dela agora: o trabalho, as
+  // imagens e as versões nomeadas. É o que deixa apagar a cópia sem conta de um
+  // trabalho trazido para a conta (passo 9.8).
+  confirmarNaNuvem(id: string): Promise<boolean>;
   encerrar(): void;
+}
+
+// A cópia sem conta de um trabalho trazido para a conta só sai se ela não mudou
+// depois de copiada (outra pessoa, sem conta, pode ter continuado nela).
+export function podeApagarSemConta(
+  estado: EstadoTrabalho | null,
+  atualizadoEmSemConta: Date,
+): boolean {
+  return estado?.migradoEm !== undefined && atualizadoEmSemConta.getTime() <= estado.migradoEm;
 }
 
 interface OpcoesSincronia {
@@ -786,6 +803,30 @@ export function criarSincronia({ local, estados, pendencias, nuvem }: OpcoesSinc
         else if (pendente(estado)) seguir(estado);
       }
       void esvaziarPendencias();
+    },
+
+    async confirmarNaNuvem(id) {
+      const estado = await estados.ler(id);
+      if (
+        !estado ||
+        estado.base === 0 ||
+        pendente(estado) ||
+        estado.conflito !== undefined ||
+        estado.excluido
+      ) {
+        return false;
+      }
+      const faltam = (await pendencias.listar()).some(
+        ({ pendencia }) => "documentoId" in pendencia && pendencia.documentoId === id,
+      );
+      if (faltam) return false;
+      const daqui = await local.carregarDocumento(id);
+      try {
+        const dela = await esperar(nuvem.carregarDaNuvem(id), ESPERA_NUVEM_MS);
+        return !!daqui && !!dela && dela.revisao === estado.base && igual(dela.documento, daqui);
+      } catch {
+        return false;
+      }
     },
 
     manterEste(id) {

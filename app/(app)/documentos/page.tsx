@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AvisoDadosLocais } from "@/components/AvisoDadosLocais";
+import { OfertaMigracao } from "@/components/conta/OfertaMigracao";
 import { TabelaDocumentos } from "@/components/documentos/TabelaDocumentos";
 import { Button } from "@/components/ui/Button";
 import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/ui/Estados";
@@ -88,6 +89,9 @@ export default function DocumentosPage() {
           Novo documento
         </Button>
       </div>
+
+      {/* Os trabalhos feitos aqui sem conta, para levar à conta (9.8). */}
+      <OfertaMigracao aoLevar={tentarDeNovo} />
 
       {erroAoListar ? (
         <EstadoErro

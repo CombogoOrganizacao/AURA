@@ -8,6 +8,7 @@ import {
   criarAdaptadorIndexedDB,
   criarEstadosIndexedDB,
   criarPendenciasIndexedDB,
+  migrarTrabalho,
 } from "./indexeddb";
 
 // Cada chamada usa um nome de banco novo — a suíte de contrato roda vários
@@ -232,5 +233,74 @@ describe("pendências da nuvem no IndexedDB (passo 9.7.5)", () => {
     expect(await pendencias.listar()).toEqual([]);
     const estados = await criarEstadosIndexedDB(nomeBanco);
     expect(await estados.ler("d1")).toEqual({ id: "d1", base: 3, alterado: 1, subido: 1 });
+  });
+});
+
+describe("migrarTrabalho: do banco sem conta para o da conta (passo 9.8)", () => {
+  async function montar() {
+    const origem = `teste-sem-conta-${crypto.randomUUID()}`;
+    const destino = `teste-conta-${crypto.randomUUID()}`;
+    const semConta = await criarAdaptadorIndexedDB(origem);
+    const documento = novoDocumento();
+    documento.metadados.titulo = "Meu TCC";
+    await semConta.salvarDocumento(documento);
+    const nomeada = await semConta.salvarVersao(documento, "Banca");
+    const automatica = await semConta.salvarVersao(documento);
+    await semConta.salvarImagem({
+      id: "i1",
+      documentoId: documento.id,
+      formato: "png",
+      largura: 4000,
+      altura: 3000,
+      bytes: new Uint8Array([1, 2, 3]),
+    });
+    return { origem, destino, semConta, documento, nomeada, automatica };
+  }
+
+  it("traz o trabalho, as versões (mesmos ids e datas) e as imagens, já marcados para subir", async () => {
+    const { origem, destino, semConta, documento, nomeada, automatica } = await montar();
+    const reduzir = async (imagem: { largura: number }) => ({ ...imagem, largura: 1900 });
+    expect(await migrarTrabalho(origem, destino, documento.id, reduzir as never)).toBe(true);
+
+    const conta = await criarAdaptadorIndexedDB(destino);
+    expect(await conta.carregarDocumento(documento.id)).toEqual(documento);
+    expect(await conta.listarVersoes(documento.id)).toEqual(
+      await semConta.listarVersoes(documento.id),
+    );
+    expect((await conta.carregarImagem(documento.id, "i1"))?.largura).toBe(1900);
+
+    const estado = await (await criarEstadosIndexedDB(destino)).ler(documento.id);
+    expect(estado).toMatchObject({ base: 0, alterado: 1, subido: 0 });
+    const [registro] = await semConta.listarDocumentos();
+    expect(estado?.migradoEm).toBe(registro.atualizadoEm.getTime());
+
+    const fila = (await (await criarPendenciasIndexedDB(destino)).listar()).map(
+      ({ pendencia }) => `${pendencia.tipo}:${pendencia.id}`,
+    );
+    expect(fila.sort()).toEqual(["imagem:i1", `versao:${nomeada.id}`].sort());
+    expect(fila).not.toContain(`versao:${automatica.id}`);
+
+    // A origem fica como estava.
+    expect(await semConta.carregarDocumento(documento.id)).toEqual(documento);
+    expect((await semConta.carregarImagem(documento.id, "i1"))?.largura).toBe(4000);
+  });
+
+  it("repetir é seguro, e o que não existe na origem não é trazido", async () => {
+    const { origem, destino, documento } = await montar();
+    await migrarTrabalho(origem, destino, documento.id);
+    await migrarTrabalho(origem, destino, documento.id);
+    expect(await (await criarAdaptadorIndexedDB(destino)).listarDocumentos()).toHaveLength(1);
+    expect(await migrarTrabalho(origem, destino, "nao-existe")).toBe(false);
+  });
+
+  it("falhou ao preparar uma imagem: nada é trazido", async () => {
+    const { origem, destino, documento } = await montar();
+    await expect(
+      migrarTrabalho(origem, destino, documento.id, async () => {
+        throw new Error("sem canvas");
+      }),
+    ).rejects.toThrow();
+    expect(await (await criarAdaptadorIndexedDB(destino)).listarDocumentos()).toEqual([]);
+    expect(await (await criarPendenciasIndexedDB(destino)).listar()).toEqual([]);
   });
 });

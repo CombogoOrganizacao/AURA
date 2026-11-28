@@ -1,9 +1,11 @@
 import type { Documento } from "../document/types";
-import type {
-  EstadosSincronia,
-  EstadoTrabalho,
-  PendenciaGuardada,
-  PendenciasNuvem,
+import {
+  chaveDaPendencia,
+  type EstadosSincronia,
+  type EstadoTrabalho,
+  type Pendencia,
+  type PendenciaGuardada,
+  type PendenciasNuvem,
 } from "../nuvem/sincronia";
 import type { PresetInstituicao } from "../rules/types";
 import type {
@@ -281,4 +283,69 @@ export async function criarPendenciasIndexedDB(
       });
     },
   };
+}
+
+// Traz um trabalho de um banco do navegador para outro (passo 9.8: do sem conta
+// para o da conta), com as versões e as imagens, nos mesmos ids e datas, e já
+// marcado para subir: o trabalho pendente, e as imagens e versões nomeadas na
+// fila. Uma transação só no destino: ou vem tudo, ou nada, e repetir é seguro.
+// A origem não é tocada; ela só sai depois de conferida na nuvem.
+//
+// `prepararImagem`: a redução das imagens grandes (`src/lib/reduzirImagem.ts`),
+// que precisa do navegador e por isso vem de fora.
+export async function migrarTrabalho(
+  origem: string,
+  destino: string,
+  id: string,
+  prepararImagem: (imagem: ImagemArmazenada) => Promise<ImagemArmazenada> = async (imagem) =>
+    imagem,
+): Promise<boolean> {
+  const de = await abrirBanco(origem);
+  const ler = <T>(loja: string, consulta: (l: IDBObjectStore) => IDBRequest<T>) =>
+    promisificar(consulta(de.transaction(loja, "readonly").objectStore(loja)));
+
+  const registro = await ler<RegistroDocumento | undefined>(LOJA_DOCUMENTOS, (l) => l.get(id));
+  if (!registro) return false;
+  const versoes = await ler<RegistroVersao[]>(LOJA_VERSOES, (l) =>
+    l.index(INDICE_VERSOES_POR_DOCUMENTO).getAll(id),
+  );
+  const imagens = await Promise.all(
+    (
+      await ler<ImagemArmazenada[]>(LOJA_IMAGENS, (l) =>
+        l.index(INDICE_IMAGENS_POR_DOCUMENTO).getAll(id),
+      )
+    ).map(prepararImagem),
+  );
+
+  let ordem = Date.now();
+  const fila: PendenciaGuardada[] = [
+    ...imagens.map((imagem): Pendencia => ({ tipo: "imagem", documentoId: id, id: imagem.id })),
+    ...versoes
+      .filter((versao) => !versao.automatica)
+      .map((versao): Pendencia => ({ tipo: "versao", documentoId: id, id: versao.id })),
+  ].map((pendencia) => ({ chave: chaveDaPendencia(pendencia), ordem: ordem++, pendencia }));
+  const estado: EstadoTrabalho = {
+    id,
+    base: 0,
+    alterado: 1,
+    subido: 0,
+    migradoEm: registro.atualizadoEm.getTime(),
+  };
+
+  const para = await abrirBanco(destino);
+  const lojas = [LOJA_VERSOES, LOJA_IMAGENS, LOJA_NUVEM, LOJA_PENDENCIAS, LOJA_DOCUMENTOS];
+  await new Promise<void>((resolve, reject) => {
+    const transacao = para.transaction(lojas, "readwrite");
+    for (const versao of versoes) transacao.objectStore(LOJA_VERSOES).put(versao);
+    for (const imagem of imagens) transacao.objectStore(LOJA_IMAGENS).put(imagem);
+    for (const guardada of fila) transacao.objectStore(LOJA_PENDENCIAS).put(guardada);
+    transacao.objectStore(LOJA_NUVEM).put(estado);
+    transacao.objectStore(LOJA_DOCUMENTOS).put(registro);
+    transacao.oncomplete = () => resolve();
+    transacao.onerror = () => reject(transacao.error as Error);
+    transacao.onabort = () => reject(transacao.error as Error);
+  });
+  de.close();
+  para.close();
+  return true;
 }
