@@ -79,7 +79,12 @@ export function ProvedorImagens({
         if (!pendente) {
           pendente = persistencia
             .carregarImagem(documentoId, id)
-            .then((imagem) => (imagem ? dataUrl(imagem.formato, imagem.bytes) : null))
+            .then((imagem) => {
+              // Ainda não chegou (de outro computador, pela nuvem): não fica guardado
+              // como ausente, e a próxima vez pergunta de novo.
+              if (!imagem) cache.delete(id);
+              return imagem ? dataUrl(imagem.formato, imagem.bytes) : null;
+            })
             .catch((erro: unknown) => {
               // Uma falha de leitura não fica guardada: a próxima tentativa lê de novo.
               cache.delete(id);

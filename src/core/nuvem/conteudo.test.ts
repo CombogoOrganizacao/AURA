@@ -267,7 +267,10 @@ describe("nunca devolve um trabalho pela metade", () => {
     }
   });
 
-  it("arquivo pequeno que se expande demais", async () => {
+  // Pesado por natureza: monta 80 MiB e descomprime 64 MiB antes de recusar. Leva
+  // menos de 1 s sozinho, mas passou dos 5 s padrão com a suíte inteira em
+  // paralelo (26 e 28/11/2026).
+  it("arquivo pequeno que se expande demais", { timeout: 30_000 }, async () => {
     const bomba = new Uint8Array(gzipSync(Buffer.alloc(80 * 1024 * 1024)));
     expect(bomba.length).toBeLessThan(TAMANHO_PARTE);
     expect(

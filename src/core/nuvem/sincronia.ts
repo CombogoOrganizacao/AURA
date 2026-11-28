@@ -1,7 +1,13 @@
 import type { Documento } from "../document/types";
 import type { DocumentoDaNuvem, ResumoDaNuvem } from "../persistence/firestore";
-import type { AdaptadorPersistencia, ResumoDocumento } from "../persistence/types";
-import { registrarVersao, substituirDocumento } from "../persistence/versions";
+import type {
+  AdaptadorPersistencia,
+  ImagemArmazenada,
+  ResumoDocumento,
+  ResumoVersao,
+} from "../persistence/types";
+import { maisRecentePrimeiro, registrarVersao, substituirDocumento } from "../persistence/versions";
+import type { PresetInstituicao } from "../rules/types";
 import { ErroNuvem } from "./erros";
 
 // Sincronização, local primeiro (passo 9.7, docs/to-do-nuvem.md).
@@ -62,6 +68,53 @@ export interface NuvemDeTrabalhos {
   salvarSobre(documento: Documento, base: number): Promise<number>;
   listarDaNuvem(): Promise<ResumoDaNuvem[]>;
   excluirSobre(id: string, base: number): Promise<void>;
+  salvarImagem(imagem: ImagemArmazenada): Promise<void>;
+  carregarImagem(documentoId: string, id: string): Promise<ImagemArmazenada | null>;
+  listarVersoes(documentoId: string): Promise<ResumoVersao[]>;
+  carregarVersao(documentoId: string, versaoId: string): Promise<Documento | null>;
+  salvarVersaoComo(documentoId: string, resumo: ResumoVersao, documento: Documento): Promise<void>;
+  excluirVersao(documentoId: string, versaoId: string): Promise<void>;
+  salvarPreset(preset: PresetInstituicao): Promise<void>;
+  listarPresets(): Promise<PresetInstituicao[]>;
+  excluirPreset(id: string): Promise<void>;
+}
+
+// O que falta levar à nuvem além do trabalho em si (passo 9.7.5). Imagens,
+// versões nomeadas e presets mudam pouco e sobem logo, numa fila guardada no
+// navegador: sem rede, esperam, e nada se perde ao fechar a página. As versões
+// automáticas ficam só aqui: uma a cada 10 minutos de edição gastaria a cota.
+export type Pendencia =
+  | { tipo: "imagem"; documentoId: string; id: string }
+  | { tipo: "versao"; documentoId: string; id: string }
+  | { tipo: "excluir-versao"; documentoId: string; id: string }
+  | { tipo: "preset"; id: string }
+  | { tipo: "excluir-preset"; id: string };
+
+export interface PendenciaGuardada {
+  // Gravar e excluir a mesma coisa têm a mesma chave: vale a última.
+  chave: string;
+  ordem: number;
+  pendencia: Pendencia;
+}
+
+export interface PendenciasNuvem {
+  // Substitui a de mesma chave.
+  adicionar(guardada: PendenciaGuardada): Promise<void>;
+  listar(): Promise<PendenciaGuardada[]>;
+  // Tira a pendência, se ainda for a mesma (`ordem`): uma mais nova, da mesma
+  // chave, chegada enquanto esta subia, fica.
+  concluir(guardada: PendenciaGuardada): Promise<void>;
+}
+
+export function chaveDaPendencia(pendencia: Pendencia): string {
+  const assunto =
+    pendencia.tipo === "excluir-versao"
+      ? "versao"
+      : pendencia.tipo === "excluir-preset"
+        ? "preset"
+        : pendencia.tipo;
+  const documento = "documentoId" in pendencia ? pendencia.documentoId : "-";
+  return `${assunto}:${documento}:${pendencia.id}`;
 }
 
 // O que a tela mostra de um trabalho.
@@ -106,6 +159,7 @@ export interface Sincronia {
 interface OpcoesSincronia {
   local: AdaptadorPersistencia;
   estados: EstadosSincronia;
+  pendencias: PendenciasNuvem;
   nuvem: NuvemDeTrabalhos;
 }
 
@@ -154,7 +208,7 @@ function criarFilas() {
   };
 }
 
-export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sincronia {
+export function criarSincronia({ local, estados, pendencias, nuvem }: OpcoesSincronia): Sincronia {
   const situacoes = new Map<string, SituacaoNuvem>();
   const observadores = new Set<(id: string, situacao: SituacaoNuvem) => void>();
   const temporizadores = new Map<string, ReturnType<typeof setTimeout>>();
@@ -170,6 +224,103 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
   const naFilaDaNuvem = criarFilas();
   const naFilaDoEstado = criarFilas();
   let encerrada = false;
+  let temporizadorPendencias: ReturnType<typeof setTimeout> | undefined;
+  let ultimaOrdem = 0;
+
+  function armarPendencias(atrasoMs: number) {
+    if (encerrada) return;
+    clearTimeout(temporizadorPendencias);
+    temporizadorPendencias = setTimeout(() => {
+      temporizadorPendencias = undefined;
+      void esvaziarPendencias();
+    }, atrasoMs);
+  }
+
+  async function anotar(pendencia: Pendencia) {
+    ultimaOrdem = Math.max(Date.now(), ultimaOrdem + 1);
+    await pendencias.adicionar({
+      chave: chaveDaPendencia(pendencia),
+      ordem: ultimaOrdem,
+      pendencia,
+    });
+    armarPendencias(0);
+  }
+
+  // Leva uma pendência. O que deixou de existir aqui (o trabalho foi excluído, a
+  // versão saiu) não sobe.
+  async function executar(pendencia: Pendencia) {
+    switch (pendencia.tipo) {
+      case "imagem": {
+        const imagem = await local.carregarImagem(pendencia.documentoId, pendencia.id);
+        // Excluir o trabalho apaga as imagens dele aqui: a de um excluído não sobe.
+        if (!imagem) return;
+        await nuvem.salvarImagem(imagem);
+        return;
+      }
+      case "versao": {
+        const resumo = (await local.listarVersoes(pendencia.documentoId)).find(
+          (versao) => versao.id === pendencia.id,
+        );
+        const documento =
+          resumo && (await local.carregarVersao(pendencia.documentoId, pendencia.id));
+        if (!resumo || !documento) return;
+        await nuvem.salvarVersaoComo(pendencia.documentoId, resumo, documento);
+        return;
+      }
+      case "excluir-versao":
+        await nuvem.excluirVersao(pendencia.documentoId, pendencia.id);
+        return;
+      case "preset": {
+        const preset = (await local.listarPresets()).find((item) => item.id === pendencia.id);
+        if (preset) await nuvem.salvarPreset(preset);
+        return;
+      }
+      case "excluir-preset":
+        await nuvem.excluirPreset(pendencia.id);
+    }
+  }
+
+  // Em ordem. Sem rede, cota ou acesso, para e tenta de novo depois; qualquer
+  // outra recusa é definitiva (dado que a nuvem não aceita), e a pendência sai,
+  // com o que ela levaria ainda guardado aqui.
+  function esvaziarPendencias(documentoId?: string): Promise<void> {
+    return naFilaDaNuvem("#pendencias", async () => {
+      if (encerrada) return;
+      const todas = (await pendencias.listar())
+        .filter(
+          ({ pendencia }) =>
+            documentoId === undefined ||
+            ("documentoId" in pendencia && pendencia.documentoId === documentoId),
+        )
+        .sort((a, b) => a.ordem - b.ordem);
+      for (const guardada of todas) {
+        try {
+          await executar(guardada.pendencia);
+        } catch (erro) {
+          const situacao = situacaoDoErro(erro);
+          if (situacao === "sem-rede" || situacao === "cota" || situacao === "sem-acesso") {
+            armarPendencias(situacao === "cota" ? ESPERA_COTA_MS : INTERVALO_SUBIDA_MS);
+            return;
+          }
+          console.error("A nuvem recusou; fica só no navegador:", guardada.pendencia, erro);
+        }
+        await pendencias.concluir(guardada);
+      }
+    });
+  }
+
+  // O que está para ser excluído na nuvem não aparece vindo de lá.
+  async function excluidosPendentes(tipo: "excluir-versao" | "excluir-preset") {
+    return new Set(
+      (await pendencias.listar())
+        .map(({ pendencia }) => pendencia)
+        .filter((pendencia) => pendencia.tipo === tipo)
+        .map(
+          (pendencia) =>
+            ("documentoId" in pendencia ? pendencia.documentoId : "-") + ":" + pendencia.id,
+        ),
+    );
+  }
 
   function mudar(id: string, situacao: SituacaoNuvem) {
     if (encerrada || situacoes.get(id) === situacao) return;
@@ -227,6 +378,8 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
       if (!estado || estado.conflito !== undefined || !pendente(estado)) return;
       const documento = await local.carregarDocumento(id);
       if (!documento) return;
+      // As imagens e versões deste trabalho antes dele: quem abrir lá já as acha.
+      await esvaziarPendencias(id);
 
       ultimaSubida.set(id, Date.now());
       mudar(id, "enviando");
@@ -389,6 +542,101 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
   const adaptador: AdaptadorPersistencia = {
     ...local,
 
+    async salvarImagem(imagem) {
+      await local.salvarImagem(imagem);
+      await anotar({ tipo: "imagem", documentoId: imagem.documentoId, id: imagem.id });
+    },
+
+    // A daqui; senão, a de lá, que passa a ficar aqui. Só quando a figura aparece:
+    // a transferência da nuvem gratuita é de 10 GiB por mês.
+    async carregarImagem(documentoId, id) {
+      const daqui = await local.carregarImagem(documentoId, id);
+      if (daqui) return daqui;
+      try {
+        const dela = await esperar(nuvem.carregarImagem(documentoId, id), ESPERA_NUVEM_MS);
+        if (dela) await local.salvarImagem(dela);
+        return dela;
+      } catch {
+        return null;
+      }
+    },
+
+    async salvarVersao(documento, nome) {
+      const resumo = await local.salvarVersao(documento, nome);
+      if (!resumo.automatica) {
+        await anotar({ tipo: "versao", documentoId: documento.id, id: resumo.id });
+      }
+      return resumo;
+    },
+
+    // As daqui e as nomeadas de outros computadores.
+    async listarVersoes(documentoId) {
+      const daqui = await local.listarVersoes(documentoId);
+      let dela: ResumoVersao[];
+      try {
+        dela = await esperar(nuvem.listarVersoes(documentoId), ESPERA_NUVEM_MS);
+      } catch {
+        return daqui;
+      }
+      const conhecidas = new Set(daqui.map((versao) => versao.id));
+      const excluidas = await excluidosPendentes("excluir-versao");
+      return maisRecentePrimeiro([
+        ...daqui,
+        ...dela.filter(
+          (versao) => !conhecidas.has(versao.id) && !excluidas.has(`${documentoId}:${versao.id}`),
+        ),
+      ]);
+    },
+
+    async carregarVersao(documentoId, versaoId) {
+      const daqui = await local.carregarVersao(documentoId, versaoId);
+      if (daqui) return daqui;
+      try {
+        return await esperar(nuvem.carregarVersao(documentoId, versaoId), ESPERA_NUVEM_MS);
+      } catch {
+        return null;
+      }
+    },
+
+    async excluirVersao(documentoId, versaoId) {
+      const resumo = (await local.listarVersoes(documentoId)).find(
+        (versao) => versao.id === versaoId,
+      );
+      await local.excluirVersao(documentoId, versaoId);
+      // A automática nunca subiu: excluí-la lá seria uma escrita à toa.
+      if (!resumo?.automatica) {
+        await anotar({ tipo: "excluir-versao", documentoId, id: versaoId });
+      }
+    },
+
+    async salvarPreset(preset) {
+      await local.salvarPreset(preset);
+      await anotar({ tipo: "preset", id: preset.id });
+    },
+
+    // Os daqui e os de outros computadores, que passam a ficar aqui.
+    async listarPresets() {
+      const daqui = await local.listarPresets();
+      let dela: PresetInstituicao[];
+      try {
+        dela = await esperar(nuvem.listarPresets(), ESPERA_NUVEM_MS);
+      } catch {
+        return daqui;
+      }
+      const conhecidos = new Set(daqui.map((preset) => preset.id));
+      const excluidos = await excluidosPendentes("excluir-preset");
+      const novos = dela.filter(
+        (preset) => !conhecidos.has(preset.id) && !excluidos.has(`-:${preset.id}`),
+      );
+      for (const preset of novos) await local.salvarPreset(preset);
+      return [...daqui, ...novos];
+    },
+
+    async excluirPreset(id) {
+      await local.excluirPreset(id);
+      await anotar({ tipo: "excluir-preset", id });
+    },
+
     async salvarDocumento(documento) {
       // O mesmo texto de novo não é mudança. O editor grava ao abrir um trabalho
       // sem ter mudado nada, e cada abertura viraria uma subida: escrita gasta
@@ -528,6 +776,7 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
       void estados.listar().then((todos) => {
         for (const estado of todos) if (estado.excluido) void excluirNaNuvem(estado.id);
       });
+      void esvaziarPendencias();
     },
 
     async retomar() {
@@ -536,6 +785,7 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
         else if (estado.conflito !== undefined) mudar(estado.id, "conflito");
         else if (pendente(estado)) seguir(estado);
       }
+      void esvaziarPendencias();
     },
 
     manterEste(id) {
@@ -603,6 +853,7 @@ export function criarSincronia({ local, estados, nuvem }: OpcoesSincronia): Sinc
     encerrar() {
       encerrada = true;
       for (const id of [...temporizadores.keys()]) desarmar(id);
+      clearTimeout(temporizadorPendencias);
       observadores.clear();
     },
   };
@@ -625,5 +876,18 @@ export function criarEstadosEmMemoria(): EstadosSincronia {
       guardados.delete(id);
     },
     listar: async () => [...guardados.values()].map((estado) => ({ ...estado })),
+  };
+}
+
+export function criarPendenciasEmMemoria(): PendenciasNuvem {
+  const guardadas = new Map<string, PendenciaGuardada>();
+  return {
+    adicionar: async (guardada) => {
+      guardadas.set(guardada.chave, structuredClone(guardada));
+    },
+    listar: async () => [...guardadas.values()].map((guardada) => structuredClone(guardada)),
+    concluir: async ({ chave, ordem }) => {
+      if (guardadas.get(chave)?.ordem === ordem) guardadas.delete(chave);
+    },
   };
 }

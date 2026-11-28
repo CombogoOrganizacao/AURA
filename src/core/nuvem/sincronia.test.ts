@@ -3,10 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { novoDocumento } from "../document/factory";
 import type { Documento } from "../document/types";
 import { criarAdaptadorMemoria } from "../persistence/memory";
-import type { AdaptadorPersistencia } from "../persistence/types";
+import type { AdaptadorPersistencia, ImagemArmazenada, ResumoVersao } from "../persistence/types";
+import { registrarVersao } from "../persistence/versions";
+import type { PresetInstituicao } from "../rules/types";
 import { ErroNuvem, type CodigoErroNuvem } from "./erros";
 import {
   criarEstadosEmMemoria,
+  criarPendenciasEmMemoria,
   criarSincronia,
   ESPERA_COTA_MS,
   ESPERA_NUVEM_MS,
@@ -25,7 +28,22 @@ function criarNuvemFalsa() {
   const guardados = new Map<string, { documento: Documento; revisao: number }>();
   let falha: CodigoErroNuvem | null = null;
   let travada: Promise<void> | null = null;
-  const chamadas = { salvar: 0, carregar: 0, listar: 0, excluir: 0 };
+  const chamadas = {
+    salvar: 0,
+    carregar: 0,
+    listar: 0,
+    excluir: 0,
+    imagem: 0,
+    versao: 0,
+    preset: 0,
+  };
+  const imagens = new Map<string, ImagemArmazenada>();
+  const versoes = new Map<string, Map<string, { resumo: ResumoVersao; documento: Documento }>>();
+  const presets = new Map<string, PresetInstituicao>();
+  async function porta() {
+    if (travada) await travada;
+    if (falha) throw new ErroNuvem(falha);
+  }
   const copia = (documento: Documento) => structuredClone(documento);
 
   return {
@@ -54,6 +72,54 @@ function criarNuvemFalsa() {
       if (falha) throw new ErroNuvem(falha);
       const guardado = guardados.get(id);
       return guardado ? { documento: copia(guardado.documento), revisao: guardado.revisao } : null;
+    },
+    imagens,
+    versoes,
+    presets,
+    async salvarImagem(imagem: ImagemArmazenada) {
+      chamadas.imagem++;
+      await porta();
+      imagens.set(`${imagem.documentoId}:${imagem.id}`, structuredClone(imagem));
+    },
+    async carregarImagem(documentoId: string, id: string) {
+      await porta();
+      const imagem = imagens.get(`${documentoId}:${id}`);
+      return imagem ? structuredClone(imagem) : null;
+    },
+    async listarVersoes(documentoId: string) {
+      await porta();
+      return [...(versoes.get(documentoId)?.values() ?? [])].map(({ resumo }) => ({ ...resumo }));
+    },
+    async carregarVersao(documentoId: string, versaoId: string) {
+      await porta();
+      const versao = versoes.get(documentoId)?.get(versaoId);
+      return versao ? structuredClone(versao.documento) : null;
+    },
+    async salvarVersaoComo(documentoId: string, resumo: ResumoVersao, documento: Documento) {
+      chamadas.versao++;
+      await porta();
+      const doTrabalho = versoes.get(documentoId) ?? new Map();
+      if (!doTrabalho.has(resumo.id)) {
+        doTrabalho.set(resumo.id, { resumo: { ...resumo }, documento: structuredClone(documento) });
+      }
+      versoes.set(documentoId, doTrabalho);
+    },
+    async excluirVersao(documentoId: string, versaoId: string) {
+      await porta();
+      versoes.get(documentoId)?.delete(versaoId);
+    },
+    async salvarPreset(preset: PresetInstituicao) {
+      chamadas.preset++;
+      await porta();
+      presets.set(preset.id, structuredClone(preset));
+    },
+    async listarPresets() {
+      await porta();
+      return [...presets.values()].map((preset) => structuredClone(preset));
+    },
+    async excluirPreset(id: string) {
+      await porta();
+      presets.delete(id);
     },
     async listarDaNuvem() {
       chamadas.listar++;
@@ -101,12 +167,13 @@ const com = (documento: Documento, texto: string): Documento => ({
 
 let local: AdaptadorPersistencia;
 let estados: EstadosSincronia;
+let pendencias: ReturnType<typeof criarPendenciasEmMemoria>;
 let nuvem: ReturnType<typeof criarNuvemFalsa>;
 let sincronia: Sincronia;
 let vistas: SituacaoNuvem[];
 
 function iniciar() {
-  sincronia = criarSincronia({ local, estados, nuvem });
+  sincronia = criarSincronia({ local, estados, pendencias, nuvem });
   vistas = [];
   sincronia.observar((_, situacao) => vistas.push(situacao));
   return sincronia;
@@ -121,6 +188,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   local = criarAdaptadorMemoria();
   estados = criarEstadosEmMemoria();
+  pendencias = criarPendenciasEmMemoria();
   nuvem = criarNuvemFalsa();
   iniciar();
 });
@@ -864,5 +932,232 @@ describe("excluir vale nos dois", () => {
     await assentar();
     expect(tituloNaNuvem(documento.id)).toBe("ainda escrevendo");
     expect(await titulos()).toEqual(["ainda escrevendo"]);
+  });
+});
+
+// Outro computador: outro navegador, a mesma nuvem.
+function outroComputador() {
+  const deLa = criarSincronia({
+    local: criarAdaptadorMemoria(),
+    estados: criarEstadosEmMemoria(),
+    pendencias: criarPendenciasEmMemoria(),
+    nuvem,
+  });
+  return deLa;
+}
+
+const imagemDe = (documentoId: string, id = "i1"): ImagemArmazenada => ({
+  id,
+  documentoId,
+  formato: "png",
+  largura: 10,
+  altura: 10,
+  bytes: new Uint8Array([1, 2, 3]),
+});
+
+const preset = (id: string, nome: string): PresetInstituicao => ({ id, nome, regras: {} });
+
+describe("imagens, versões nomeadas e presets também vão (9.7.5)", () => {
+  it("a imagem sobe antes do trabalho, e o outro computador a baixa quando a figura aparece", async () => {
+    const documento = trabalho("com figura");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await sincronia.adaptador.salvarImagem(imagemDe(documento.id));
+    await assentar();
+    expect(nuvem.imagens.has(`${documento.id}:i1`)).toBe(true);
+
+    const la = outroComputador();
+    const baixada = await la.adaptador.carregarImagem(documento.id, "i1");
+    expect(baixada?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+    // Fica lá: a segunda vez não vai à nuvem.
+    nuvem.falharCom("sem-rede");
+    expect(await la.adaptador.carregarImagem(documento.id, "i1")).not.toBeNull();
+    la.encerrar();
+  });
+
+  it("a imagem de um trabalho que sobe vai antes dele", async () => {
+    nuvem.falharCom("sem-rede");
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    await sincronia.adaptador.salvarImagem(imagemDe(documento.id));
+    await assentar();
+    nuvem.falharCom(null);
+    const ordem: string[] = [];
+    const salvarImagem = nuvem.salvarImagem.bind(nuvem);
+    const salvarSobre = nuvem.salvarSobre.bind(nuvem);
+    nuvem.salvarImagem = async (imagem) => {
+      ordem.push("imagem");
+      await salvarImagem(imagem);
+    };
+    nuvem.salvarSobre = async (doc, base) => {
+      ordem.push("trabalho");
+      return salvarSobre(doc, base);
+    };
+    await sincronia.subirAgora(documento.id);
+    expect(ordem).toEqual(["imagem", "trabalho"]);
+  });
+
+  it("sem rede, a imagem espera; com a rede, sobe", async () => {
+    nuvem.falharCom("sem-rede");
+    const documento = trabalho("v1");
+    await local.salvarDocumento(documento);
+    await sincronia.adaptador.salvarImagem(imagemDe(documento.id));
+    await assentar();
+    expect(nuvem.imagens.size).toBe(0);
+    nuvem.falharCom(null);
+    sincronia.tentarDeNovo();
+    await assentar();
+    expect(nuvem.imagens.size).toBe(1);
+    expect(await pendencias.listar()).toEqual([]);
+  });
+
+  it("sem rede ao fechar: sobe na próxima vez que o AURA abre", async () => {
+    nuvem.falharCom("sem-rede");
+    const documento = trabalho("v1");
+    await local.salvarDocumento(documento);
+    await sincronia.adaptador.salvarImagem(imagemDe(documento.id));
+    await assentar();
+    sincronia.encerrar();
+    nuvem.falharCom(null);
+    iniciar();
+    await sincronia.retomar();
+    await assentar();
+    expect(nuvem.imagens.size).toBe(1);
+  });
+
+  it("trabalho excluído antes de a imagem subir: ela não sobe", async () => {
+    nuvem.falharCom("sem-rede");
+    const documento = trabalho("v1");
+    await local.salvarDocumento(documento);
+    await sincronia.adaptador.salvarImagem(imagemDe(documento.id));
+    await sincronia.adaptador.excluirDocumento(documento.id);
+    nuvem.falharCom(null);
+    sincronia.tentarDeNovo();
+    await assentar();
+    expect(nuvem.chamadas.imagem).toBe(0);
+    expect(nuvem.imagens.size).toBe(0);
+    expect(await pendencias.listar()).toEqual([]);
+  });
+
+  it("a versão nomeada sobe com o id e a data daqui; a automática fica aqui", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    const nomeada = await registrarVersao(sincronia.adaptador, documento, "Enviada ao orientador");
+    await registrarVersao(sincronia.adaptador, com(documento, "v2"));
+    await assentar();
+    expect(nuvem.chamadas.versao).toBe(1);
+    expect([...(nuvem.versoes.get(documento.id)?.values() ?? [])].map((v) => v.resumo)).toEqual([
+      nomeada,
+    ]);
+  });
+
+  it("o outro computador vê e abre a versão nomeada; excluída, sai de lá", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    const nomeada = await registrarVersao(sincronia.adaptador, documento, "Banca");
+    await assentar();
+
+    const la = outroComputador();
+    expect((await la.adaptador.listarVersoes(documento.id)).map((v) => v.nome)).toEqual(["Banca"]);
+    expect((await la.adaptador.carregarVersao(documento.id, nomeada.id))?.metadados.titulo).toBe(
+      "v1",
+    );
+    la.encerrar();
+
+    await sincronia.adaptador.excluirVersao(documento.id, nomeada.id);
+    await assentar();
+    expect(nuvem.versoes.get(documento.id)?.size).toBe(0);
+  });
+
+  it("excluída sem rede não volta na lista vindo de lá", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    const nomeada = await registrarVersao(sincronia.adaptador, documento, "Banca");
+    await assentar();
+    const excluir = nuvem.excluirVersao.bind(nuvem);
+    nuvem.excluirVersao = async () => {
+      throw new ErroNuvem("sem-rede");
+    };
+    await sincronia.adaptador.excluirVersao(documento.id, nomeada.id);
+    await assentar();
+    expect(nuvem.versoes.get(documento.id)?.size).toBe(1);
+    expect(await sincronia.adaptador.listarVersoes(documento.id)).toEqual([]);
+    nuvem.excluirVersao = excluir;
+  });
+
+  it("excluir a automática não gasta escrita na nuvem", async () => {
+    const documento = trabalho("v1");
+    await sincronia.adaptador.salvarDocumento(documento);
+    const automatica = await sincronia.adaptador.salvarVersao(documento);
+    await sincronia.adaptador.excluirVersao(documento.id, automatica.id);
+    expect(await pendencias.listar()).toEqual([]);
+  });
+
+  it("presets: sobem, aparecem no outro computador e ficam lá; excluídos, saem", async () => {
+    await sincronia.adaptador.salvarPreset(preset("p1", "UNICAP"));
+    await assentar();
+    const la = outroComputador();
+    expect((await la.adaptador.listarPresets()).map((p) => p.nome)).toEqual(["UNICAP"]);
+    nuvem.falharCom("sem-rede");
+    expect((await la.adaptador.listarPresets()).map((p) => p.nome)).toEqual(["UNICAP"]);
+    nuvem.falharCom(null);
+    la.encerrar();
+
+    await sincronia.adaptador.excluirPreset("p1");
+    await assentar();
+    expect(nuvem.presets.size).toBe(0);
+  });
+
+  it("salvo e excluído antes de subir: vale só a exclusão", async () => {
+    nuvem.falharCom("sem-rede");
+    await sincronia.adaptador.salvarPreset(preset("p1", "UNICAP"));
+    await sincronia.adaptador.excluirPreset("p1");
+    // Uma só na fila: a exclusão tomou o lugar da gravação.
+    expect((await pendencias.listar()).map(({ pendencia }) => pendencia.tipo)).toEqual([
+      "excluir-preset",
+    ]);
+    nuvem.falharCom(null);
+    sincronia.tentarDeNovo();
+    await assentar();
+    expect(nuvem.chamadas.preset).toBe(0);
+    expect(nuvem.presets.size).toBe(0);
+    expect(await pendencias.listar()).toEqual([]);
+  });
+
+  it("mudado de novo enquanto subia: a mudança nova não se perde", async () => {
+    const soltar = nuvem.travar();
+    await sincronia.adaptador.salvarPreset(preset("p1", "Primeiro nome"));
+    await assentar();
+    await sincronia.adaptador.salvarPreset(preset("p1", "Segundo nome"));
+    soltar();
+    await assentar();
+    await assentar();
+    expect(nuvem.presets.get("p1")?.nome).toBe("Segundo nome");
+    expect(await pendencias.listar()).toEqual([]);
+  });
+
+  it("recusa definitiva: sai da fila, e o resto segue", async () => {
+    const salvarPreset = nuvem.salvarPreset.bind(nuvem);
+    nuvem.salvarPreset = async (p) => {
+      if (p.id === "ruim") throw new ErroNuvem("desconhecido");
+      await salvarPreset(p);
+    };
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await sincronia.adaptador.salvarPreset(preset("ruim", "X"));
+    await sincronia.adaptador.salvarPreset(preset("bom", "Y"));
+    await assentar();
+    expect([...nuvem.presets.keys()]).toEqual(["bom"]);
+    expect(await pendencias.listar()).toEqual([]);
+    expect(await local.listarPresets()).toHaveLength(2);
+  });
+
+  it("cota: espera mais, sem perder a fila", async () => {
+    nuvem.falharCom("cota");
+    await sincronia.adaptador.salvarPreset(preset("p1", "UNICAP"));
+    await assentar();
+    nuvem.falharCom(null);
+    await vi.advanceTimersByTimeAsync(INTERVALO_SUBIDA_MS * 2);
+    expect(nuvem.presets.size).toBe(0);
+    await vi.advanceTimersByTimeAsync(ESPERA_COTA_MS);
+    expect(nuvem.presets.size).toBe(1);
   });
 });

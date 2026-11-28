@@ -1,5 +1,10 @@
 import type { Documento } from "../document/types";
-import type { EstadosSincronia, EstadoTrabalho } from "../nuvem/sincronia";
+import type {
+  EstadosSincronia,
+  EstadoTrabalho,
+  PendenciaGuardada,
+  PendenciasNuvem,
+} from "../nuvem/sincronia";
 import type { PresetInstituicao } from "../rules/types";
 import type {
   AdaptadorPersistencia,
@@ -11,16 +16,19 @@ import { maisRecentePrimeiro } from "./versions";
 
 const NOME_BANCO_PADRAO = "aura";
 // 2 desde o passo 5.1.3 (loja `presets`), 3 desde o 6.1.2 (loja `imagens`), 4
-// desde o 9.7.1 (loja `nuvem`). `onupgradeneeded` cria só a loja que falta,
+// desde o 9.7.1 (loja `nuvem`), 5 desde o 9.7.5 (loja `pendencias`).
+// `onupgradeneeded` cria só a loja que falta,
 // então um banco antigo sobe sem perder documento nem versão — há teste para
 // isso em `indexeddb.test.ts`.
-const VERSAO_BANCO = 4;
+const VERSAO_BANCO = 5;
 const LOJA_DOCUMENTOS = "documentos";
 const LOJA_VERSOES = "versoes";
 const LOJA_PRESETS = "presets";
 const LOJA_IMAGENS = "imagens";
 // O que a sincronização sabe de cada trabalho (`nuvem/sincronia.ts`).
 const LOJA_NUVEM = "nuvem";
+// O que falta levar à nuvem além dos trabalhos (`nuvem/sincronia.ts`).
+const LOJA_PENDENCIAS = "pendencias";
 const INDICE_VERSOES_POR_DOCUMENTO = "documentoId";
 const INDICE_IMAGENS_POR_DOCUMENTO = "documentoId";
 
@@ -67,6 +75,9 @@ function abrirBanco(nomeBanco: string): Promise<IDBDatabase> {
       }
       if (!banco.objectStoreNames.contains(LOJA_NUVEM)) {
         banco.createObjectStore(LOJA_NUVEM, { keyPath: "id" });
+      }
+      if (!banco.objectStoreNames.contains(LOJA_PENDENCIAS)) {
+        banco.createObjectStore(LOJA_PENDENCIAS, { keyPath: "chave" });
       }
     };
     requisicao.onsuccess = () => resolve(requisicao.result);
@@ -236,6 +247,38 @@ export async function criarEstadosIndexedDB(
     },
     listar() {
       return promisificar<EstadoTrabalho[]>(loja("readonly").getAll());
+    },
+  };
+}
+
+// A fila do que falta levar à nuvem além dos trabalhos (passo 9.7.5).
+export async function criarPendenciasIndexedDB(
+  nomeBanco: string = NOME_BANCO_PADRAO,
+): Promise<PendenciasNuvem> {
+  const banco = await abrirBanco(nomeBanco);
+  const loja = (modo: IDBTransactionMode) =>
+    banco.transaction(LOJA_PENDENCIAS, modo).objectStore(LOJA_PENDENCIAS);
+
+  return {
+    async adicionar(guardada) {
+      await promisificar(loja("readwrite").put(guardada));
+    },
+    listar() {
+      return promisificar<PendenciaGuardada[]>(loja("readonly").getAll());
+    },
+    // Ler e tirar na mesma transação: nada entra no meio.
+    concluir({ chave, ordem }) {
+      return new Promise((resolve, reject) => {
+        const destino = loja("readwrite");
+        const leitura = destino.get(chave);
+        leitura.onsuccess = () => {
+          if ((leitura.result as PendenciaGuardada | undefined)?.ordem === ordem) {
+            destino.delete(chave);
+          }
+        };
+        destino.transaction.oncomplete = () => resolve();
+        destino.transaction.onerror = () => reject(destino.transaction.error as Error);
+      });
     },
   };
 }

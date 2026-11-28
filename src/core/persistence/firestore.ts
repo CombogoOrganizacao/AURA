@@ -62,6 +62,10 @@ export interface AdaptadorFirestore extends AdaptadorPersistencia {
   // Exclui se a nuvem ainda está na revisão `base`: uma mudança feita em outro
   // computador depois disso não é apagada (conflito, e nada sai).
   excluirSobre(id: string, base: number): Promise<void>;
+  // Grava a versão com o id e a data que ela tem no navegador (passo 9.7.5): os
+  // dois computadores sabem que é a mesma. Se já está lá, não faz nada (as regras
+  // não deixam regravar uma versão, e repetir depois de uma falha é normal).
+  salvarVersaoComo(documentoId: string, resumo: ResumoVersao, documento: Documento): Promise<void>;
 }
 
 // O registro diz quantas partes tem; o número vem da rede e comanda quantas
@@ -233,11 +237,28 @@ export function criarAdaptadorFirestore(banco: Firestore, uid: string): Adaptado
     await apagarFilhos(id);
   }
 
+  async function salvarVersaoComo(documentoId: string, resumo: ResumoVersao, documento: Documento) {
+    const { partes, ...conteudo } = await comprimirDocumento(documento);
+    const ref = doc(versoesDe(documentoId), resumo.id);
+    await transacao(async (t) => {
+      if ((await t.get(ref)).exists()) return;
+      t.set(ref, {
+        criadoEm: Timestamp.fromDate(resumo.criadoEm),
+        automatica: resumo.automatica,
+        ...(resumo.nome === undefined ? {} : { nome: resumo.nome }),
+        ...conteudo,
+        partes: partes.length,
+      });
+      gravarPartes(t, ref, partes, 0);
+    });
+  }
+
   return {
     carregarDaNuvem,
     salvarSobre,
     listarDaNuvem,
     excluirSobre,
+    salvarVersaoComo,
 
     async salvarDocumento(documento) {
       await salvarSobre(documento, revisoes.get(documento.id) ?? 0);
@@ -271,24 +292,13 @@ export function criarAdaptadorFirestore(banco: Firestore, uid: string): Adaptado
     },
 
     async salvarVersao(documento, nome) {
-      const { partes, ...conteudo } = await comprimirDocumento(documento);
       const resumo: ResumoVersao = {
         id: crypto.randomUUID(),
         criadoEm: new Date(),
         nome,
         automatica: nome === undefined,
       };
-      const ref = doc(versoesDe(documento.id), resumo.id);
-      await transacao(async (t) => {
-        t.set(ref, {
-          criadoEm: Timestamp.fromDate(resumo.criadoEm),
-          automatica: resumo.automatica,
-          ...(nome === undefined ? {} : { nome }),
-          ...conteudo,
-          partes: partes.length,
-        });
-        gravarPartes(t, ref, partes, 0);
-      });
+      await salvarVersaoComo(documento.id, resumo, documento);
       return resumo;
     },
 

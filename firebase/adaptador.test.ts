@@ -385,6 +385,22 @@ describe("excluir não deixa nada para trás", () => {
     expect(await caminhosGravados("ana")).toEqual([]);
   });
 
+  it("salvarVersaoComo guarda o id e a data daqui, e repetir não faz nada", async () => {
+    const documento = comTexto(novoDocumento(), "versão");
+    const aqui = computador();
+    const resumo = {
+      id: "v-123",
+      criadoEm: new Date("2026-11-20T10:00:00Z"),
+      nome: "Enviada ao orientador",
+      automatica: false,
+    };
+    await aqui.salvarVersaoComo(documento.id, resumo, documento);
+    await aqui.salvarVersaoComo(documento.id, resumo, comTexto(documento, "outra"));
+    const la = computador();
+    expect(await la.listarVersoes(documento.id)).toEqual([resumo]);
+    expect(await la.carregarVersao(documento.id, "v-123")).toEqual(documento);
+  });
+
   it("a retenção de versões apaga também as partes", async () => {
     const documento = novoDocumento();
     const pc = computador();

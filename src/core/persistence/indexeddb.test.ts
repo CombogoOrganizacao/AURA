@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import { novoDocumento } from "../document/factory";
 import { executarSuiteDeContrato } from "./__tests__/contract";
-import { criarAdaptadorIndexedDB, criarEstadosIndexedDB } from "./indexeddb";
+import {
+  criarAdaptadorIndexedDB,
+  criarEstadosIndexedDB,
+  criarPendenciasIndexedDB,
+} from "./indexeddb";
 
 // Cada chamada usa um nome de banco novo — a suíte de contrato roda vários
 // `it()` no mesmo processo, e um nome fixo faria um teste ver o que o
@@ -175,5 +179,58 @@ describe("estados da sincronização no IndexedDB (passo 9.7.1)", () => {
     await estados.gravar({ id: documento.id, base: 0, alterado: 1, subido: 0 });
     const adaptador = await criarAdaptadorIndexedDB(nomeBanco);
     expect(await adaptador.carregarDocumento(documento.id)).toEqual(documento);
+  });
+});
+
+describe("pendências da nuvem no IndexedDB (passo 9.7.5)", () => {
+  const imagem = { tipo: "imagem" as const, documentoId: "d1", id: "i1" };
+
+  it("a mesma chave substitui; concluir só tira se for a mesma", async () => {
+    const pendencias = await criarPendenciasIndexedDB(`teste-pend-${crypto.randomUUID()}`);
+    await pendencias.adicionar({ chave: "imagem:d1:i1", ordem: 1, pendencia: imagem });
+    await pendencias.adicionar({ chave: "imagem:d1:i1", ordem: 2, pendencia: imagem });
+    expect(await pendencias.listar()).toEqual([
+      { chave: "imagem:d1:i1", ordem: 2, pendencia: imagem },
+    ]);
+
+    await pendencias.concluir({ chave: "imagem:d1:i1", ordem: 1, pendencia: imagem });
+    expect(await pendencias.listar()).toHaveLength(1);
+    await pendencias.concluir({ chave: "imagem:d1:i1", ordem: 2, pendencia: imagem });
+    expect(await pendencias.listar()).toEqual([]);
+  });
+
+  it("o banco da versão 4 sobe para a 5 sem perder o estado da nuvem", async () => {
+    const nomeBanco = `teste-migracao-v5-${crypto.randomUUID()}`;
+    await new Promise<void>((resolve, reject) => {
+      const requisicao = indexedDB.open(nomeBanco, 4);
+      requisicao.onupgradeneeded = () => {
+        const banco = requisicao.result;
+        banco.createObjectStore("documentos", { keyPath: "id" });
+        banco
+          .createObjectStore("versoes", { keyPath: "id" })
+          .createIndex("documentoId", "documentoId");
+        banco.createObjectStore("presets", { keyPath: "id" });
+        banco
+          .createObjectStore("imagens", { keyPath: "id" })
+          .createIndex("documentoId", "documentoId");
+        banco.createObjectStore("nuvem", { keyPath: "id" });
+      };
+      requisicao.onsuccess = () => {
+        const banco = requisicao.result;
+        const transacao = banco.transaction("nuvem", "readwrite");
+        transacao.objectStore("nuvem").put({ id: "d1", base: 3, alterado: 1, subido: 1 });
+        transacao.oncomplete = () => {
+          banco.close();
+          resolve();
+        };
+        transacao.onerror = () => reject(transacao.error as Error);
+      };
+      requisicao.onerror = () => reject(requisicao.error as Error);
+    });
+
+    const pendencias = await criarPendenciasIndexedDB(nomeBanco);
+    expect(await pendencias.listar()).toEqual([]);
+    const estados = await criarEstadosIndexedDB(nomeBanco);
+    expect(await estados.ler("d1")).toEqual({ id: "d1", base: 3, alterado: 1, subido: 1 });
   });
 });
