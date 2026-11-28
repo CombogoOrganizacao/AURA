@@ -16,4 +16,8 @@ e o IndexedDB é testado no Vitest com `fake-indexeddb`. Os componentes não o i
 direto (regra `no-restricted-imports` do ESLint): passam por
 `src/lib/persistence-provider.tsx`.
 
+A política da nuvem (`nuvem/`: sincronização, conta, conteúdo comprimido,
+"Baixar meus dados") é lógica pura como o resto, testada com timers falsos e
+uma nuvem falsa; quem a liga ao navegador é `src/lib/armazenamento.ts`.
+
 Testado por `npm test` (Vitest), sem mock de DOM.
