@@ -275,6 +275,32 @@ export interface NoFormula {
   texto: string;
 }
 
+// Alíneas e subalíneas (NBR 6024, por fonte secundária; Fase 10, passo
+// 10.2.1). Um bloco com itens; cada item com o texto e, se houver, as
+// subalíneas, um nível só, como a norma.
+//
+// **Sem marcação gravada.** "a)", "b)" e o travessão da subalínea são
+// derivados da posição (`marcadorDaAlinea()`, `MARCADOR_SUBALINEA`, em
+// elements/alineas.ts), pelo mesmo motivo de `Secao` não guardar "2.1": o
+// aluno não digita "a)", e inserir um item no meio reletra os seguintes.
+//
+// Não são "listas" genéricas (o `lista` de docs/schema-tiptap.md §4.4, nunca
+// implementado): a NBR 6024 só prevê alínea e subalínea.
+export interface Subalinea {
+  content?: NoInline[];
+}
+
+export interface ItemAlinea {
+  content?: NoInline[];
+  // Ausente quando o item não tem subalíneas; nunca vazio.
+  subalineas?: Subalinea[];
+}
+
+export interface NoAlineas {
+  type: "alineas";
+  itens: ItemAlinea[];
+}
+
 // Lista fechada de conteúdo de `Secao`/`ElementoPosTextual`. Cresce um membro
 // de cada vez, só quando o nó correspondente ganha código em
 // src/core/editor/nodes/ (ver docs/schema-tiptap.md §7) — por ora cobre
