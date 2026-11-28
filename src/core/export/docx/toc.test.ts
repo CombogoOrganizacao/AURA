@@ -19,42 +19,44 @@ async function xmlDe(documento: Documento, parte = "word/document.xml"): Promise
   return zip.file(parte)!.async("string");
 }
 
-function documentoComTresNiveis(): Documento {
+function documentoComCincoNiveis(): Documento {
   const documento = novoDocumento();
   documento.sections = [
     { id: "s1", ordem: 0, nivel: 1, titulo: "Introdução", content: [] },
     { id: "s2", ordem: 1, nivel: 1, titulo: "Referencial teórico", content: [] },
     { id: "s3", ordem: 2, nivel: 2, titulo: "Metodologia", content: [] },
     { id: "s4", ordem: 3, nivel: 3, titulo: "Instrumentos", content: [] },
+    { id: "s5", ordem: 4, nivel: 4, titulo: "Questionário", content: [] },
+    { id: "s6", ordem: 5, nivel: 5, titulo: "Pré-teste", content: [] },
   ];
   return documento;
 }
 
 describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   it("é um campo TOC, não uma lista de entradas escritas pelo exportador", async () => {
-    const xml = await xmlDe(documentoComTresNiveis());
+    const xml = await xmlDe(documentoComCincoNiveis());
 
     expect(xml).toContain('<w:fldChar w:fldCharType="begin" w:dirty="true"/>');
     expect(xml).toMatch(/<w:instrText[^>]*>TOC [^<]*<\/w:instrText>/);
     expect(xml).toContain('<w:fldChar w:fldCharType="end"/>');
   });
 
-  it("pede os níveis 1-3, ligando o campo aos estilos Heading1-Heading3", async () => {
-    const instrucao = (await xmlDe(documentoComTresNiveis())).match(
+  it("pede os níveis 1-5, ligando o campo aos estilos Heading1-Heading5", async () => {
+    const instrucao = (await xmlDe(documentoComCincoNiveis())).match(
       /<w:instrText[^>]*>(TOC [^<]*)<\/w:instrText>/,
     )![1];
 
-    // `\o "1-3"` é a ligação com os estilos nomeados de `styles.ts`; `\h`
+    // `\o "1-5"` é a ligação com os estilos nomeados de `styles.ts`; `\h`
     // faz cada entrada virar link para o título no corpo.
-    expect(instrucao).toContain('\\o &quot;1-3&quot;');
-    expect(instrucao).toContain('\\h');
+    expect(instrucao).toContain("\\o &quot;1-5&quot;");
+    expect(instrucao).toContain("\\h");
   });
 
   // NBR 6027 §5.2 contra §6.3: pós-textual entra no sumário, pré-textual não.
   // Quem separa os dois é o nível de estrutura do estilo, que o `\o` recolhe:
   // `TituloPosTextual` tem nível 1, `TituloPreTextual` não tem nenhum.
   it("recolhe os pós-textuais pelo nível de estrutura do estilo, sem arrastar os pré-textuais", async () => {
-    const estilos = await xmlDe(documentoComTresNiveis(), "word/styles.xml");
+    const estilos = await xmlDe(documentoComCincoNiveis(), "word/styles.xml");
     const estilo = (id: string) =>
       estilos.match(new RegExp(`<w:style [^>]*w:styleId="${id}"[^>]*>.*?</w:style>`, "s"))![0];
 
@@ -65,7 +67,7 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   // `\t "Estilo,1"` depende do separador de lista do Windows (`;` em pt-BR):
   // no Word em português o sumário saía sem REFERÊNCIAS. Ver `toc.ts`.
   it("o campo não usa \\t, que quebra conforme o idioma do Windows", async () => {
-    const instrucao = (await xmlDe(documentoComTresNiveis())).match(
+    const instrucao = (await xmlDe(documentoComCincoNiveis())).match(
       /<w:instrText[^>]*>(TOC [^<]*)<\/w:instrText>/,
     )![1];
 
@@ -73,7 +75,7 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   });
 
   it("os títulos pós-textuais usam TituloPosTextual, o estilo com nível de estrutura", async () => {
-    const documento = documentoComTresNiveis();
+    const documento = documentoComCincoNiveis();
     documento.apendices = [{ id: "ap1", titulo: "Questionário aplicado", content: [] }];
     documento.anexos = [{ id: "an1", titulo: "Parecer do comitê", content: [] }];
 
@@ -92,7 +94,7 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   // sumário precisa sair com a mesma grafia do título (14724 §4.2.3.3 e
   // §4.2.3.4, exemplos).
   it("título de apêndice e anexo sai em caixa alta no texto do parágrafo", async () => {
-    const documento = documentoComTresNiveis();
+    const documento = documentoComCincoNiveis();
     documento.apendices = [{ id: "ap1", titulo: "Questionário aplicado", content: [] }];
     documento.anexos = [{ id: "an1", titulo: "Parecer do comitê", content: [] }];
 
@@ -104,13 +106,13 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   });
 
   it("word/settings.xml traz <w:updateFields/>, para o Word preencher as páginas ao abrir", async () => {
-    expect(await xmlDe(documentoComTresNiveis(), "word/settings.xml")).toContain(
+    expect(await xmlDe(documentoComCincoNiveis(), "word/settings.xml")).toContain(
       "<w:updateFields/>",
     );
   });
 
   it("o título SUMÁRIO usa TituloPreTextual, e não um estilo de título — o sumário não se lista", async () => {
-    const xml = await xmlDe(documentoComTresNiveis());
+    const xml = await xmlDe(documentoComCincoNiveis());
 
     const posTitulo = xml.indexOf("SUMÁRIO");
     const paragrafo = xml.slice(xml.lastIndexOf("<w:p>", posTitulo), posTitulo);
@@ -120,7 +122,7 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   });
 
   it("o campo fica no fim dos pré-textuais, depois do resumo e antes do corpo (NBR 6027)", async () => {
-    const documento = documentoComTresNiveis();
+    const documento = documentoComCincoNiveis();
     documento.metadados.resumo = "Este trabalho investiga X.";
 
     const xml = await xmlDe(documento);
@@ -133,16 +135,18 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
   // da entrada do sumário É a grafia do corpo. Sem indicativo aqui, o
   // sumário sai sem indicativo (NBR 6024/6027).
   it("os títulos do corpo saem com o indicativo numérico derivado", async () => {
-    const xml = await xmlDe(documentoComTresNiveis());
+    const xml = await xmlDe(documentoComCincoNiveis());
 
     expect(xml).toContain("1 Introdução");
     expect(xml).toContain("2 Referencial teórico");
     expect(xml).toContain("2.1 Metodologia");
     expect(xml).toContain("2.1.1 Instrumentos");
+    expect(xml).toContain("2.1.1.1 Questionário");
+    expect(xml).toContain("2.1.1.1.1 Pré-teste");
   });
 
   it("o indicativo não é gravado em `Secao.titulo` — só existe na saída", async () => {
-    const documento = documentoComTresNiveis();
+    const documento = documentoComCincoNiveis();
     await xmlDe(documento);
 
     expect(documento.sections.map((secao) => secao.titulo)).toEqual([
@@ -150,6 +154,8 @@ describe("sumário no .docx como campo TOC (passo 3.6.2)", () => {
       "Referencial teórico",
       "Metodologia",
       "Instrumentos",
+      "Questionário",
+      "Pré-teste",
     ]);
   });
 });
@@ -177,21 +183,23 @@ describe("entradas guardadas no campo do sumário (passo 8.2.2)", () => {
   }
 
   it("cada seção vira uma entrada, com o indicativo e o estilo TOC do nível", async () => {
-    const campo = await campoDoSumario(documentoComTresNiveis());
+    const campo = await campoDoSumario(documentoComCincoNiveis());
 
     expect(entradas(campo)).toEqual([
       { estilo: "TOC1", texto: "1 Introdução" },
       { estilo: "TOC1", texto: "2 Referencial teórico" },
       { estilo: "TOC2", texto: "2.1 Metodologia" },
       { estilo: "TOC3", texto: "2.1.1 Instrumentos" },
+      { estilo: "TOC4", texto: "2.1.1.1 Questionário" },
+      { estilo: "TOC5", texto: "2.1.1.1.1 Pré-teste" },
     ]);
   });
 
   it("a instrução do campo e o updateFields continuam como eram", async () => {
-    const campo = await campoDoSumario(documentoComTresNiveis());
+    const campo = await campoDoSumario(documentoComCincoNiveis());
 
     expect(campo).toContain('<w:fldChar w:fldCharType="begin" w:dirty="true"/>');
-    expect(campo).toContain("TOC \\h \\o &quot;1-3&quot;");
+    expect(campo).toContain("TOC \\h \\o &quot;1-5&quot;");
     expect(campo).toContain('<w:fldChar w:fldCharType="separate"/>');
     expect(campo).toContain('<w:fldChar w:fldCharType="end"/>');
   });
@@ -199,7 +207,7 @@ describe("entradas guardadas no campo do sumário (passo 8.2.2)", () => {
   // Quem sabe a página é o editor de texto: escrever um número aqui seria
   // inventar dado (`toc.ts`).
   it("as entradas não levam número de página nem tabulação", async () => {
-    const campo = await campoDoSumario(documentoComTresNiveis());
+    const campo = await campoDoSumario(documentoComCincoNiveis());
 
     // Os textos, conferidos no primeiro teste, não têm número no fim; aqui
     // fica a garantia de que nenhuma tabulação (onde o número iria) é escrita.
@@ -207,7 +215,7 @@ describe("entradas guardadas no campo do sumário (passo 8.2.2)", () => {
   });
 
   it("referências, apêndices e anexos entram sem indicativo e em caixa alta, como no corpo", async () => {
-    const documento = documentoComTresNiveis();
+    const documento = documentoComCincoNiveis();
     documento.references = [{ id: "r1", type: "book", title: "Um livro qualquer" }];
     documento.apendices = [{ id: "ap1", titulo: "Questionário aplicado", content: [] }];
     documento.anexos = [{ id: "an1", titulo: "Parecer do comitê", content: [] }];
@@ -222,13 +230,13 @@ describe("entradas guardadas no campo do sumário (passo 8.2.2)", () => {
   });
 
   it("sem referência cadastrada, o sumário não tem a linha REFERÊNCIAS", async () => {
-    const textos = entradas(await campoDoSumario(documentoComTresNiveis())).map((e) => e.texto);
+    const textos = entradas(await campoDoSumario(documentoComCincoNiveis())).map((e) => e.texto);
 
     expect(textos).not.toContain("REFERÊNCIAS");
   });
 
   it("a entrada tem a mesma grafia do título no corpo", async () => {
-    const documento = documentoComTresNiveis();
+    const documento = documentoComCincoNiveis();
     const corpo = semCamposDeIndice(await xmlDe(documento));
     const textos = entradas(await campoDoSumario(documento)).map((entrada) => entrada.texto);
 

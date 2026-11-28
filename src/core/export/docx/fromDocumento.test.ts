@@ -122,6 +122,35 @@ describe("fromDocumento — exportador ligado ao formato canônico (passo 1.4.2)
     expect(paragrafo).toMatch(/<w:ind [^>]*w:hanging="360"/);
   });
 
+  // Fase 10 (10.1.3): a seção quaternária e a quinária saem com os estilos
+  // Título 4 e Título 5, e o recuo deslocado cresce com o indicativo
+  // ("1.1.1.1.1 ": 5 algarismos × 120 + 4 pontos × 60 + espaço 60 = 900).
+  it("seções de nível 4 e 5 usam Heading4 e Heading5, com o recuo do indicativo", async () => {
+    const documento = novoDocumento();
+    documento.sections = [1, 2, 3, 4, 5].map((nivel, ordem) => ({
+      id: `s${nivel}`,
+      ordem,
+      nivel: nivel as 1 | 2 | 3 | 4 | 5,
+      titulo: `Nível ${nivel}`,
+      content: [],
+    }));
+
+    const buffer = await empacotar(documento);
+    const zip = await JSZip.loadAsync(buffer);
+    const xml = semCamposDeIndice(await zip.file("word/document.xml")!.async("string"));
+    const paragrafoCom = (texto: string) => {
+      const fim = xml.indexOf(texto);
+      return xml.slice(xml.lastIndexOf("<w:p>", fim), fim);
+    };
+
+    expect(paragrafoCom("1.1.1.1 Nível 4")).toContain('<w:pStyle w:val="Heading4"/>');
+    const quinaria = paragrafoCom("1.1.1.1.1 Nível 5");
+    expect(quinaria).toContain('<w:pStyle w:val="Heading5"/>');
+    expect(quinaria).toMatch(/<w:ind [^>]*w:left="900"/);
+    expect(quinaria).toMatch(/<w:ind [^>]*w:hanging="900"/);
+    expect(quinaria).not.toContain("<w:pageBreakBefore/>");
+  });
+
   // Passo 3.4.2: citação longa exporta com o estilo nomeado `CitacaoLonga`
   // (docx/styles.ts), não um parágrafo comum sem recuo fingindo ser citação.
   it("citação longa exporta com o estilo nomeado CitacaoLonga (passo 3.4.2)", async () => {

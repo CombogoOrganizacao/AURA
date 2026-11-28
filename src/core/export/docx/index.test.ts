@@ -66,8 +66,8 @@ function idsDeEstilo(xmlEstilos: string): string[] {
 // `TOC` conseguir recolher os pós-textuais sem arrastar os pré-textuais junto
 // (NBR 6027 §5.2 contra §6.3) — ver `styles.ts` e `toc.ts`.
 // O 6.1.1 fechou a lista: `Corpo`, `Referencia` e as três entradas de
-// sumário (`TOC1`–`TOC3`), que a PoC deixava o Word criar sozinho, com o
-// recuo por nível que a NBR 6027 §5.1 não aceita.
+// sumário (`TOC1`–`TOC3`; `TOC4` e `TOC5` na Fase 10), que a PoC deixava o
+// Word criar sozinho, com o recuo por nível que a NBR 6027 §5.1 não aceita.
 // `CelulaTabela` entrou no 6.1.3, com a grade da tabela: a PoC formatava cada
 // célula solta, em 10 pt, e a NBR 14724:2024 §5.1/§5.2 pede 12 pt e 1,5.
 const ESTILOS_ALEM_DA_POC = [
@@ -79,6 +79,8 @@ const ESTILOS_ALEM_DA_POC = [
   "TOC1",
   "TOC2",
   "TOC3",
+  "TOC4",
+  "TOC5",
   "TituloPosTextual",
 ];
 

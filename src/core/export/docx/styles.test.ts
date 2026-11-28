@@ -50,15 +50,30 @@ describe("ESTILOS_DOCUMENTO — gradação h1/h2/h3 no `.docx` (passo 3.2.5)", (
     expect(heading3).not.toContain("<w:caps/>");
   });
 
-  it("os três níveis têm blocos de propriedades diferentes entre si — a gradação existe", async () => {
-    const xml = await estilosGerados();
-    const [heading1, heading2, heading3] = ["Heading1", "Heading2", "Heading3"].map((id) =>
-      blocoDeEstilo(xml, id),
-    );
+  // Fase 10: a convenção da PoC (`poc/docx/gerar.js`), conferida no Word.
+  it("Heading4 é sem destaque: sem negrito, itálico, caixa alta ou versalete", async () => {
+    const heading4 = blocoDeEstilo(await estilosGerados(), "Heading4");
+    for (const marca of ["<w:b/>", "<w:i/>", "<w:caps/>", "<w:smallCaps/>"]) {
+      expect(heading4).not.toContain(marca);
+    }
+  });
 
-    expect(heading1).not.toBe(heading2);
-    expect(heading2).not.toBe(heading3);
-    expect(heading1).not.toBe(heading3);
+  it("Heading5 é itálico com versalete, sem negrito", async () => {
+    const heading5 = blocoDeEstilo(await estilosGerados(), "Heading5");
+    expect(heading5).toContain("<w:i/>");
+    expect(heading5).toContain("<w:smallCaps/>");
+    expect(heading5).not.toContain("<w:b/>");
+  });
+
+  it("os cinco níveis têm destaques diferentes entre si — a gradação existe", async () => {
+    const xml = await estilosGerados();
+    const destaques = ["Heading1", "Heading2", "Heading3", "Heading4", "Heading5"].map((id) => {
+      const bloco = blocoDeEstilo(xml, id);
+      return ["<w:b/>", "<w:i/>", "<w:caps/>", "<w:smallCaps/>"]
+        .filter((marca) => bloco.includes(marca))
+        .join("");
+    });
+    expect(new Set(destaques).size).toBe(5);
   });
 });
 
@@ -66,12 +81,14 @@ describe("ESTILOS_DOCUMENTO — gradação h1/h2/h3 no `.docx` (passo 3.2.5)", (
 // no Word ("o painel de Estilos lista todos e o sumário automático os
 // reconhece"); aqui, o que o XML consegue provar.
 describe("ESTILOS_DOCUMENTO — estilos nomeados completos (passo 6.1.1)", () => {
-  it("declara Título 1–3, Corpo, Citação Longa, Referência, Legenda, os títulos sem indicativo e o sumário", async () => {
+  it("declara Título 1–5, Corpo, Citação Longa, Referência, Legenda, os títulos sem indicativo e o sumário", async () => {
     const xml = await estilosGerados();
     for (const id of [
       "Heading1",
       "Heading2",
       "Heading3",
+      "Heading4",
+      "Heading5",
       "Corpo",
       "CitacaoLonga",
       "Referencia",
@@ -81,6 +98,8 @@ describe("ESTILOS_DOCUMENTO — estilos nomeados completos (passo 6.1.1)", () =>
       "TOC1",
       "TOC2",
       "TOC3",
+      "TOC4",
+      "TOC5",
     ]) {
       expect(() => blocoDeEstilo(xml, id)).not.toThrow();
     }
@@ -102,18 +121,18 @@ describe("ESTILOS_DOCUMENTO — estilos nomeados completos (passo 6.1.1)", () =>
     expect(heading1).toMatch(new RegExp(`<w:spacing [^>]*w:after="${ABNT.espacoTitulo}"`));
   });
 
-  it("Heading2 e Heading3: uma linha de 1,5 antes e depois", async () => {
+  it("Heading2 a Heading5: uma linha de 1,5 antes e depois", async () => {
     const xml = await estilosGerados();
-    for (const id of ["Heading2", "Heading3"]) {
+    for (const id of ["Heading2", "Heading3", "Heading4", "Heading5"]) {
       const bloco = blocoDeEstilo(xml, id);
       expect(bloco).toMatch(new RegExp(`<w:spacing [^>]*w:before="${ABNT.espacoTitulo}"`));
       expect(bloco).toMatch(new RegExp(`<w:spacing [^>]*w:after="${ABNT.espacoTitulo}"`));
     }
   });
 
-  it("títulos 1–3 não ficam sozinhos no pé da página (keepNext)", async () => {
+  it("títulos 1–5 não ficam sozinhos no pé da página (keepNext)", async () => {
     const xml = await estilosGerados();
-    for (const id of ["Heading1", "Heading2", "Heading3"]) {
+    for (const id of ["Heading1", "Heading2", "Heading3", "Heading4", "Heading5"]) {
       expect(blocoDeEstilo(xml, id)).toContain("<w:keepNext/>");
     }
   });
@@ -121,14 +140,14 @@ describe("ESTILOS_DOCUMENTO — estilos nomeados completos (passo 6.1.1)", () =>
   describe("entradas do sumário (NBR 6027:2012)", () => {
     it("têm o nome interno que o Word reconhece como sumário", async () => {
       const xml = await estilosGerados();
-      for (const nivel of [1, 2, 3]) {
+      for (const nivel of [1, 2, 3, 4, 5]) {
         expect(blocoDeEstilo(xml, `TOC${nivel}`)).toContain(`<w:name w:val="toc ${nivel}"/>`);
       }
     });
 
     it("§5.1: nenhum nível recua — os indicativos alinham à esquerda", async () => {
       const xml = await estilosGerados();
-      for (const nivel of [1, 2, 3]) {
+      for (const nivel of [1, 2, 3, 4, 5]) {
         const estilo = blocoDeEstilo(xml, `TOC${nivel}`);
         expect(estilo).toMatch(/<w:ind [^>]*w:left="0"/);
         expect(estilo).toMatch(/<w:ind [^>]*w:firstLine="0"/);
@@ -137,7 +156,7 @@ describe("ESTILOS_DOCUMENTO — estilos nomeados completos (passo 6.1.1)", () =>
 
     it("§5.4: a página à margem direita, numa tabulação na largura útil, sem pontilhado", async () => {
       const xml = await estilosGerados();
-      for (const nivel of [1, 2, 3]) {
+      for (const nivel of [1, 2, 3, 4, 5]) {
         const tab = blocoDeEstilo(xml, `TOC${nivel}`).match(/<w:tab [^>]*\/>/)?.[0] ?? "";
         expect(tab).toContain('w:val="right"');
         // 16 cm: 21 cm da folha menos 3 e 2 de margem.
@@ -168,6 +187,8 @@ describe("ESTILOS_DOCUMENTO — nível de estrutura dos títulos (passo 8.2.2)",
     ["Heading1", "0"],
     ["Heading2", "1"],
     ["Heading3", "2"],
+    ["Heading4", "3"],
+    ["Heading5", "4"],
   ])("%s declara <w:outlineLvl w:val=%s>", async (id, nivel) => {
     expect(blocoDeEstilo(await estilosGerados(), id)).toContain(`<w:outlineLvl w:val="${nivel}"/>`);
   });

@@ -1,5 +1,6 @@
 import { AlignmentType, type IStylesOptions } from "docx";
 
+import type { NivelSecao } from "../../document/types";
 import { ABNT, entrelinha } from "./constants";
 
 // Estilos nomeados do `.docx` — porte 1:1 de `poc/docx/gerar.js` (ver
@@ -47,7 +48,11 @@ function estiloTitulo(fonte: string, extra: Record<string, boolean>, nivelEstrut
     paragraph: {
       keepNext: true,
       outlineLevel: nivelEstrutura,
-      spacing: { before: ABNT.espacoTitulo, after: ABNT.espacoTitulo, ...entrelinha(ABNT.espacamento15) },
+      spacing: {
+        before: ABNT.espacoTitulo,
+        after: ABNT.espacoTitulo,
+        ...entrelinha(ABNT.espacamento15),
+      },
     },
   };
 }
@@ -56,7 +61,7 @@ function estiloTitulo(fonte: string, extra: Record<string, boolean>, nivelEstrut
 // cria os seus ao atualizar o campo `TOC`, e os de fábrica **recuam cada
 // nível**, o que contraria a NBR 6027:2012 §5.1: "os indicativos das seções
 // que compõem o sumário [...] devem ser alinhados à esquerda". Por isso o
-// recuo é zero nos três.
+// recuo é zero em todos os níveis.
 //
 // - §6.2 ("recomenda-se"): a subordinação "destacada com a mesma apresentação
 //   tipográfica utilizada nas seções do documento". Cada nível repete o
@@ -75,7 +80,7 @@ function estiloTitulo(fonte: string, extra: Record<string, boolean>, nivelEstrut
 //
 // `name: "toc N"` é o nome interno que o Word usa para reconhecer o estilo
 // como o de sumário dele (no Word em português aparece como "Sumário N").
-function estiloSumario(fonte: string, nivel: 1 | 2 | 3, extra: Record<string, boolean>) {
+function estiloSumario(fonte: string, nivel: NivelSecao, extra: Record<string, boolean>) {
   return {
     id: `TOC${nivel}`,
     name: `toc ${nivel}`,
@@ -100,10 +105,11 @@ export function estilosDocumento(fonte: string = ABNT.fonte): IStylesOptions {
         run: { font: fonte, size: ABNT.tamanhoCorpo },
         paragraph: { spacing: { ...entrelinha(ABNT.espacamento15) } },
       },
-      // heading4/heading5 não são produzidos por `fromDocumento()` — `NivelSecao`
-      // (src/core/document/types.ts) para em 3. Ficam declarados só pra manter
-      // paridade de `<w:style>` com `poc/docx/gerar.js` (conferido em
-      // `index.test.ts`), que monta até cinco níveis de subseção.
+      // Cinco níveis, como a NBR 6024 (seção quinária) e `poc/docx/gerar.js`.
+      // Até a Fase 10, heading4/heading5 ficavam declarados só por paridade com
+      // a PoC; desde o 10.1.3 `fromDocumento()` os usa. O destaque dos dois é o
+      // da PoC, conferida no Word: quaternária sem destaque, quinária em
+      // itálico com versalete (`docs/to-do-abnt.md`, decisões de desenho).
       heading1: {
         run: {
           font: fonte,
@@ -208,6 +214,8 @@ export function estilosDocumento(fonte: string = ABNT.fonte): IStylesOptions {
       estiloSumario(fonte, 1, { bold: true, allCaps: true }),
       estiloSumario(fonte, 2, { bold: true }),
       estiloSumario(fonte, 3, { italics: true }),
+      estiloSumario(fonte, 4, {}),
+      estiloSumario(fonte, 5, { italics: true, smallCaps: true }),
       // Título de elemento sem indicativo numérico — NBR 14724:2024 §5.2.3,
       // que trata NUMA LISTA SÓ os treze: errata, agradecimentos, as quatro
       // listas, os dois resumos, sumário, referências, glossário, apêndice(s),

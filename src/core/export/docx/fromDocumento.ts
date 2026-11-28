@@ -90,6 +90,8 @@ const NIVEL_PARA_HEADING = [
   HeadingLevel.HEADING_1,
   HeadingLevel.HEADING_2,
   HeadingLevel.HEADING_3,
+  HeadingLevel.HEADING_4,
+  HeadingLevel.HEADING_5,
 ] as const;
 
 // O indicativo numérico é DERIVADO, nunca digitado (§2 de

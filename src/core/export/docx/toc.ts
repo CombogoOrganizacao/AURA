@@ -26,15 +26,14 @@ import { paragrafoTituloPreTextual } from "./preTextuais";
 // `textoItemSumario()` em `fromDocumento.ts`. Não há segunda montagem de
 // string que possa divergir.
 
-// `\o "1-3"` no campo: o Word recolhe os parágrafos com estilo Heading1 a
-// Heading3. É o que "ligado aos estilos nomeados" quer dizer — a ligação é
+// `\o "1-5"` no campo: o Word recolhe os parágrafos com estilo Heading1 a
+// Heading5. É o que "ligado aos estilos nomeados" quer dizer — a ligação é
 // pelo estilo (`styles.ts`), não por marcação manual entrada a entrada.
 //
-// Três níveis, não os cinco da PoC: `NivelSecao`
-// (src/core/document/types.ts) para em 3, então Heading4/Heading5 nunca são
-// produzidos por `fromDocumento()` — só ficam declarados por paridade de
-// `<w:style>` com a PoC. Pedir "1-5" recolheria níveis que não existem.
-const NIVEIS_DE_TITULO = "1-3";
+// Cinco níveis desde a Fase 10, como a NBR 6024 (até a seção quinária) e a
+// PoC; até lá eram três, porque `NivelSecao` parava em 3. A NBR 6027 pede no
+// sumário as divisões "na mesma ordem e grafia" do texto, sem limitar o nível.
+const NIVEIS_DE_TITULO = "1-5";
 
 // Pós-textuais (REFERÊNCIAS, APÊNDICE, ANEXO) entram pelo mesmo `\o`: o estilo
 // `TituloPosTextual` tem nível de estrutura 1 (`styles.ts`), e o `\o` recolhe
@@ -56,7 +55,7 @@ const NIVEIS_DE_TITULO = "1-3";
 // Uma entrada já escrita dentro do campo (passo 8.2.2). O Word ignora este
 // resultado e refaz o sumário inteiro ao abrir (`updateFields`, `index.ts`);
 // quem lê o resultado guardado é o LibreOffice, que não atualiza campo ao
-// abrir e mostrava o SUMÁRIO sem uma linha. A entrada usa o estilo `TOC1-3`
+// abrir e mostrava o SUMÁRIO sem uma linha. A entrada usa o estilo `TOC1-5`
 // do AURA e a mesma grafia do título no corpo (`textoItemSumario()`).
 //
 // **Sem número de página, de propósito.** Só o editor de texto sabe em que
