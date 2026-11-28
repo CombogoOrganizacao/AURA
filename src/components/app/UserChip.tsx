@@ -84,6 +84,15 @@ export function UserChip() {
                 </p>
                 <p className="truncate text-2xs text-subtle">{sessao.usuario.email}</p>
               </div>
+              <Link
+                href="/conta"
+                role="menuitem"
+                onClick={() => setAberto(false)}
+                className={CLASSE_ITEM}
+              >
+                <Icon name="user" size={15} />
+                Minha conta
+              </Link>
               <button
                 type="button"
                 role="menuitem"

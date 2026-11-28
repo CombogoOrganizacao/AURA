@@ -30,7 +30,8 @@ export function conferirCadastro(dados: DadosCadastro): ErrosCadastro {
   return erros;
 }
 
-export type AcaoDaConta = "entrar" | "criar" | "recuperar" | "reenviar" | "sair" | "atualizar";
+export type AcaoDaConta =
+  "entrar" | "criar" | "recuperar" | "reenviar" | "sair" | "atualizar" | "confirmar-senha";
 
 const SEM_REDE = "Sem conexão. Confira a internet e tente de novo.";
 const MUITAS = "Muitas tentativas. Espere alguns minutos e tente de novo.";
@@ -58,6 +59,7 @@ export function mensagemDaConta(causa: unknown, acao: AcaoDaConta): string {
   if (codigo === "network-request-failed") return SEM_REDE;
   if (codigo === "too-many-requests" || codigo === "quota-exceeded") return MUITAS;
   if (acao === "entrar" && CREDENCIAL.has(codigo)) return "E-mail ou senha incorretos.";
+  if (acao === "confirmar-senha" && CREDENCIAL.has(codigo)) return "Senha incorreta.";
   if (acao === "criar") {
     if (codigo === "weak-password" || codigo === "password-does-not-meet-requirements") {
       return "Escolha uma senha mais longa.";

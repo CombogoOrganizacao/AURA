@@ -82,7 +82,14 @@ function abrirBanco(nomeBanco: string): Promise<IDBDatabase> {
         banco.createObjectStore(LOJA_PENDENCIAS, { keyPath: "chave" });
       }
     };
-    requisicao.onsuccess = () => resolve(requisicao.result);
+    requisicao.onsuccess = () => {
+      const banco = requisicao.result;
+      // Outra conexão quer apagar o banco ou mudar a versão (excluir a conta,
+      // passo 9.9; outra aba numa versão nova): esta sai da frente, em vez de
+      // travar a outra para sempre.
+      banco.onversionchange = () => banco.close();
+      resolve(banco);
+    };
     requisicao.onerror = () => reject(requisicao.error as Error);
   });
 }

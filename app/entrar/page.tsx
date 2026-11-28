@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { mensagemDaConta } from "@/core/nuvem/conta";
+import { contaFoiExcluida, esquecerContaExcluida } from "@/lib/meusDados";
 import { useSessao } from "@/lib/sessao-provider";
 
 export default function EntrarPage() {
@@ -25,6 +26,9 @@ export default function EntrarPage() {
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const local = sessao.situacao === "local";
+  // A tela vem de "Excluir minha conta" (passo 9.9): diz que deu certo, uma vez.
+  const [excluida] = useState(() => typeof window !== "undefined" && contaFoiExcluida());
+  useEffect(() => esquecerContaExcluida(), []);
 
   const dentro = sessao.situacao === "dentro";
   useEffect(() => {
@@ -86,6 +90,11 @@ export default function EntrarPage() {
           description="Desmarque em computador compartilhado."
         />
 
+        {excluida && (
+          <Alert tone="success" title="Conta excluída">
+            A conta e os trabalhos dela foram apagados, da nuvem e deste navegador.
+          </Alert>
+        )}
         {falha && <Alert tone="danger">{falha}</Alert>}
         {sessao.situacao === "indisponivel" && (
           <Alert tone="danger">A nuvem não abriu. Recarregue a página para tentar de novo.</Alert>

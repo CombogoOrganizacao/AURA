@@ -26,6 +26,8 @@ export interface ContextoSessao {
   reenviarConfirmacao(): Promise<void>;
   // Devolve se o e-mail está confirmado.
   atualizar(): Promise<boolean>;
+  // Confere a senha de novo (antes de excluir a conta).
+  confirmarSenha(senha: string): Promise<void>;
 }
 
 const Contexto = createContext<ContextoSessao | null>(null);
@@ -81,6 +83,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         const usuario = await (await abrirConta()).atualizar();
         receber(usuario);
         return usuario?.emailVerificado ?? false;
+      },
+      async confirmarSenha(senha) {
+        await (await abrirConta()).confirmarSenha(senha);
       },
     }),
     [sessao, receber],

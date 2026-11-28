@@ -24,6 +24,10 @@ export interface ServicoConta {
   // Pergunta de novo ao servidor: o e-mail pode ter sido confirmado em outra
   // aba, ou no celular.
   atualizar(): Promise<Usuario | null>;
+  // Confere a senha de novo: excluir a conta pede uma entrada recente.
+  confirmarSenha(senha: string): Promise<void>;
+  // Exclui a conta (passo 9.9). Os dados dela, quem chama já apagou.
+  excluirUsuario(): Promise<void>;
 }
 
 function usuarioDe(user: User): Usuario {
@@ -106,6 +110,19 @@ async function montar(): Promise<ServicoConta> {
       // se renova de hora em hora.
       if (user.emailVerified) await user.getIdToken(true);
       return usuarioDe(user);
+    },
+
+    async confirmarSenha(senha) {
+      const user = auth.currentUser;
+      if (!user?.email) throw new Error("Ninguém conectado.");
+      await sdk.reauthenticateWithCredential(
+        user,
+        sdk.EmailAuthProvider.credential(user.email, senha),
+      );
+    },
+
+    async excluirUsuario() {
+      if (auth.currentUser) await sdk.deleteUser(auth.currentUser);
     },
   };
 }
