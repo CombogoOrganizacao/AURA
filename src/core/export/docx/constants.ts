@@ -55,6 +55,14 @@ export const ABNT = {
   // convenção do AURA**, o bastante para um expoente de até três algarismos
   // em 10 pt caber antes da tabulação.
   recuoNota: cm(0.4),
+  // Alíneas e subalíneas (Fase 10, passo 10.2.3). Os guias da NBR 6024 pedem
+  // a alínea recuada em relação à margem e a segunda linha sob a primeira
+  // letra do texto, sem dar a medida: **convenção do AURA**, a mesma da tela
+  // e da prévia. A letra no recuo de parágrafo (1,25 cm) e o texto a 2 cm; o
+  // travessão da subalínea sob o texto da alínea (2 cm) e o texto dela a
+  // 2,5 cm.
+  recuoAlinea: cm(2),
+  recuoSubalinea: cm(2.5),
   paginaA4: { width: cm(21), height: cm(29.7) },
   larguraUtil: cm(16), // 21 - 3 (margem esquerda) - 2 (margem direita)
   // Altura máxima da imagem de uma figura (passo 6.1.2). **Convenção do AURA,

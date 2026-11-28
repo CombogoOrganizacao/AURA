@@ -1,5 +1,6 @@
 import { Document, type FileChild, type Paragraph } from "docx";
 
+import { NUMERACAO_ALINEAS } from "./alineas";
 import { montarSecoes } from "./sections";
 import { estilosDocumento } from "./styles";
 
@@ -73,6 +74,7 @@ export function montarDocumento({
     features: { updateFields: true },
     footnotes: notas,
     styles: estilosDocumento(fonte),
+    numbering: { config: [NUMERACAO_ALINEAS] },
     sections: montarSecoes(corpo, preTextuais, capa),
   });
 }

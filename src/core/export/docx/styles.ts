@@ -95,6 +95,28 @@ function estiloSumario(fonte: string, nivel: NivelSecao, extra: Record<string, b
   };
 }
 
+function estiloAlinea(
+  fonte: string,
+  id: string,
+  name: string,
+  esquerda: number,
+  deslocamento: number,
+) {
+  return {
+    id,
+    name,
+    basedOn: "Corpo",
+    next: id,
+    quickFormat: true,
+    run: { font: fonte, size: ABNT.tamanhoCorpo },
+    paragraph: {
+      alignment: AlignmentType.JUSTIFIED,
+      spacing: { ...entrelinha(ABNT.espacamento15) },
+      indent: { left: esquerda, hanging: deslocamento },
+    },
+  };
+}
+
 // `fonte`: o nome da família no Word — Times New Roman ou Arial, conforme a
 // escolha do aluno (`Metadados.fonte`, `FONTES_DOCX` em constants.ts). O
 // tamanho não muda com ela: é a norma que o fixa.
@@ -172,6 +194,24 @@ export function estilosDocumento(fonte: string = ABNT.fonte): IStylesOptions {
           indent: { firstLine: ABNT.recuoParagrafo },
         },
       },
+      // Alínea e subalínea (Fase 10, passo 10.2.3): o corpo, com o recuo
+      // deslocado da numeração (`alineas.ts`). Estilo nomeado pelo mesmo motivo
+      // dos outros: o item que o aluno acrescenta no Word herda o recuo e a
+      // numeração, e a importação reconhece a alínea pelo nome.
+      estiloAlinea(
+        fonte,
+        "Alinea",
+        "Alinea",
+        ABNT.recuoAlinea,
+        ABNT.recuoAlinea - ABNT.recuoParagrafo,
+      ),
+      estiloAlinea(
+        fonte,
+        "Subalinea",
+        "Subalinea",
+        ABNT.recuoSubalinea,
+        ABNT.recuoSubalinea - ABNT.recuoAlinea,
+      ),
       // Referência da lista — passo 6.1.1. NBR 6023:2025 §6.3: "elaboradas em
       // espaço simples, alinhadas à margem esquerda do texto"; a linha em branco
       // entre uma e outra é um parágrafo vazio no mesmo estilo (ver

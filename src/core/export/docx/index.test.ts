@@ -70,12 +70,15 @@ function idsDeEstilo(xmlEstilos: string): string[] {
 // Word criar sozinho, com o recuo por nível que a NBR 6027 §5.1 não aceita.
 // `CelulaTabela` entrou no 6.1.3, com a grade da tabela: a PoC formatava cada
 // célula solta, em 10 pt, e a NBR 14724:2024 §5.1/§5.2 pede 12 pt e 1,5.
+// `Alinea` e `Subalinea` entraram na Fase 10 (passo 10.2.3), com as alíneas.
 const ESTILOS_ALEM_DA_POC = [
+  "Alinea",
   "CelulaTabela",
   "CitacaoLonga",
   "Corpo",
   "Legenda",
   "Referencia",
+  "Subalinea",
   "TOC1",
   "TOC2",
   "TOC3",
