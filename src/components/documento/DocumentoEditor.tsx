@@ -227,8 +227,16 @@ function Carregado({
     setDocumento((atual) => ({ ...atual, metadados: atualizador(atual.metadados) }));
   }
 
+  // O mesmo conteúdo não é mudança: o editor aplica uma transação ao montar, sem
+  // mudar o texto, e o autosave regravava o trabalho a cada abertura (com a
+  // nuvem, uma subida à toa; achado no passo 9.7.3). Devolver o mesmo objeto
+  // faz o React não renderizar, e o autosave não vê nada.
   function atualizarSecoes(secoes: Secao[]) {
-    setDocumento((atual) => ({ ...atual, sections: secoes }));
+    setDocumento((atual) =>
+      JSON.stringify(atual.sections) === JSON.stringify(secoes)
+        ? atual
+        : { ...atual, sections: secoes },
+    );
   }
 
   function atualizarReferencias(atualizador: (atual: Referencia[]) => Referencia[]) {
