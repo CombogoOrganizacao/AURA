@@ -165,7 +165,7 @@ describe("TCC no modelo do abnTeX2", () => {
       expect.arrayContaining([
         "Coorientador(a) ainda não tem campo no AURA: não foi trazido.",
         expect.stringMatching(/não foram trazidos: siglas\. Cadastre as siglas/),
-        "Lista (itemize) virou um parágrafo por item: o AURA ainda não tem lista.",
+        "Lista (itemize) virou um parágrafo por item: o AURA só tem alíneas (a), b), c)), e esta lista não é de letras.",
         expect.stringMatching(/^Uma referência cruzada \(\\ref\) virou o número fixo/),
         "\\textsc não tem equivalente no AURA: ficou o texto, sem essa formatação.",
         expect.stringMatching(/^\\cite\{freire\} virou citação direta, página 35/),

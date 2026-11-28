@@ -3,6 +3,7 @@ import type { NoHtmlColado } from "../../editor/paste";
 import type { BlocoLido } from "../latex/blocos";
 import type { Aviso } from "../latex/fonte";
 import type { MetadadosLidos, PosTextualLido, SecaoLida, TexLido } from "../latex/lerTex";
+import { alineasDigitadas, alineasDoDocx, eBlocoDeAlineas } from "./alineas";
 import { CLASSE } from "./estilos";
 import {
   figura,
@@ -211,6 +212,10 @@ function contarItens(no: NoHtmlColado): number {
 // Entra no conteúdo da seção (ou do apêndice) o que o bloco tem de texto, e,
 // depois dele, as imagens que estavam no meio do texto.
 function guardarConteudo(estado: Estado, no: NoHtmlColado, conteudo: BlocoLido[]) {
+  if (eBlocoDeAlineas(no)) {
+    conteudo.push(alineasDoDocx(no, estado.notas));
+    return;
+  }
   if (no.tipo === "elemento" && (no.tag === "ul" || no.tag === "ol")) {
     estado.itensDeLista += contarItens(no);
   }
@@ -537,6 +542,16 @@ export function lerDocx(raiz: readonly NoHtmlColado[], opcoes: OpcoesLeituraDocx
     else ignorar(estado, no);
   }
 
+  const digitadas = [...estado.secoes, ...estado.apendices, ...estado.anexos].reduce(
+    (soma, bloco) => soma + alineasDigitadas(bloco.content),
+    0,
+  );
+  if (digitadas > 0) {
+    aviso(
+      estado,
+      `${digitadas} parágrafos começados por “a)”, “b)”… (e por travessão, entre eles) viraram alíneas: a letra e o travessão agora são do AURA, e a marcação digitada saiu.`,
+    );
+  }
   avisosDoFim(estado);
   estado.avisos.push(...avisosDoMammoth(opcoes.mensagens ?? []));
 
@@ -608,7 +623,7 @@ function avisosDoFim(estado: Estado) {
   if (estado.itensDeLista > 0) {
     aviso(
       estado,
-      `As listas (${estado.itensDeLista} ${estado.itensDeLista === 1 ? "item" : "itens"}) viraram um parágrafo por item: o AURA ainda não tem lista.`,
+      `As listas (${estado.itensDeLista} ${estado.itensDeLista === 1 ? "item" : "itens"}) viraram um parágrafo por item: o AURA só tem alíneas, e o Word não diz se a lista é de letras. Se for, selecione os parágrafos e use o botão Alíneas.`,
     );
   }
   const notasDeFora = estado.notas.textos.size - estado.notas.usadas.size;

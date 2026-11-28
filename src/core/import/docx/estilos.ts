@@ -21,9 +21,15 @@ export const CLASSE = {
   tituloPos: "aura-titulo-pos",
   legenda: "aura-legenda",
   citacaoLonga: "aura-citacao-longa",
+  // Alíneas e subalíneas do AURA (Fase 10, passo 10.2.5): a lista inteira,
+  // com as subalíneas dentro do item (`import/docx/alineas.ts`).
+  alineas: "aura-alineas",
+  subalineas: "aura-subalineas",
 } as const;
 
 export const MAPA_DE_ESTILOS: readonly string[] = [
+  "p[style-name='Alinea'] => ol.aura-alineas > li:fresh",
+  "p[style-name='Subalinea'] => ol.aura-alineas > li > ul.aura-subalineas > li:fresh",
   "p[style-name='Titulo Pre-Textual'] => p.aura-titulo-pre:fresh",
   "p[style-name='Titulo Pos-Textual'] => p.aura-titulo-pos:fresh",
   "p[style-name='Legenda'] => p.aura-legenda:fresh",

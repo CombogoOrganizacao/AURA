@@ -1,6 +1,8 @@
 import type {
   CelulaTabela,
+  ItemAlinea,
   LinhaTabela,
+  NoAlineas,
   NoCitacaoLonga,
   NoFigura,
   NoFormula,
@@ -56,7 +58,7 @@ export interface NaoExportado {
 }
 
 export type BlocoLido =
-  NoParagrafo | NoCitacaoLonga | NoFormula | FiguraLida | TabelaLida | NaoExportado;
+  NoParagrafo | NoCitacaoLonga | NoFormula | NoAlineas | FiguraLida | TabelaLida | NaoExportado;
 
 export type QualPosTextual = "APENDICE" | "ANEXO";
 
@@ -501,8 +503,25 @@ function lerAmbienteDentro(
       { type: "tabela", legenda: "", fonte: "", linhas: grade(ctx, nome, dentro).linhas },
     ]);
   }
+  // Alíneas (Fase 10, passo 10.2.5): os ambientes do abnTeX2, que o próprio
+  // AURA escreve, e o `enumerate` com letra (`[label=\alph*)]`, ou `[a)]` do
+  // pacote enumerate). A letra é refeita pelo AURA; o rótulo não é lido.
+  if (nome === "alineas" || nome === "subalineas") {
+    return blocos([alineasDoLatex(ctx, dentro)]);
+  }
+  if (nome === "enumerate") {
+    const opcional = lerOpcional(t, dentro.inicio, dentro.fim);
+    if (opcional && eRotuloDeLetra(t.slice(opcional.inicio, opcional.fim))) {
+      avisar(
+        "Lista numerada por letras (enumerate) virou alíneas: a letra e o parêntese agora são do AURA.",
+      );
+      return blocos([alineasDoLatex(ctx, { inicio: opcional.depois, fim: dentro.fim })]);
+    }
+  }
   if (LISTAS.has(nome)) {
-    avisar(`Lista (${nome}) virou um parágrafo por item: o AURA ainda não tem lista.`);
+    avisar(
+      `Lista (${nome}) virou um parágrafo por item: o AURA só tem alíneas (a), b), c)), e esta lista não é de letras.`,
+    );
     return blocos(lista(ctx, nome, dentro, 0));
   }
   if (CITACOES_LONGAS.has(nome)) return blocos([citacaoDeFora(ctx, dentro)]);
@@ -708,6 +727,57 @@ function lista(ctx: ContextoInline, tipo: string, dentro: Faixa, nivel: number):
     fecharTrecho(item.fim);
   }
   return paragrafos;
+}
+
+// O rótulo do `enumerate` é de letra minúscula: `\alph*` do enumitem, ou a
+// forma curta do pacote enumerate ("a)", "(a)", "a.").
+function eRotuloDeLetra(opcoes: string): boolean {
+  return /\\alph\b/.test(opcoes) || /^\s*\(?a[).]?\s*$/.test(opcoes);
+}
+
+// Um bloco de alíneas a partir dos `\item` (passo 10.2.5). A primeira lista
+// dentro de um item (`subalineas`, `alineas`, `itemize` ou `enumerate`) são as
+// subalíneas dele; a norma não prevê um terceiro nível, e o que estiver mais
+// fundo fica como texto da subalínea. Nada se perde: texto depois das
+// subalíneas vai para a última delas, com aviso.
+function alineasDoLatex(ctx: ContextoInline, dentro: Faixa): NoAlineas {
+  const t = ctx.fonte.texto;
+  const avisar = (pos: number, mensagem: string) =>
+    ctx.avisos.push({ ...ctx.fonte.posicao(pos), mensagem });
+  const comConteudo = (content: NoInline[]) => (content.length > 0 ? { content } : {});
+
+  const itens = itensDaLista(t, dentro).map((item): ItemAlinea => {
+    if (item.rotulo) {
+      avisar(
+        item.inicio,
+        `O rótulo próprio de um item (\\item[${t.slice(item.rotulo.inicio, item.rotulo.fim)}]) foi trocado pela letra da alínea.`,
+      );
+    }
+    const achado = /\\begin\{(subalineas|alineas|itemize|enumerate)\}/.exec(
+      t.slice(item.inicio, item.fim),
+    );
+    const abre = achado ? item.inicio + achado.index : -1;
+    const fecha = achado ? fimDoAmbiente(t, abre, item.fim) : -1;
+    if (!achado || fecha < 0) return comConteudo(lerInline(ctx, item.inicio, item.fim));
+
+    let inicioDosItens = abre + achado[0].length;
+    const opcional = lerOpcional(t, inicioDosItens, fecha);
+    if (opcional) inicioDosItens = opcional.depois;
+    const subalineas = itensDaLista(t, { inicio: inicioDosItens, fim: fecha }).map((sub) =>
+      comConteudo(lerInline(ctx, sub.inicio, sub.fim)),
+    );
+    const depois = lerInline(ctx, fecha + `\\end{${achado[1]}}`.length, item.fim);
+    if (depois.length > 0 && subalineas.length > 0) {
+      avisar(fecha, "Texto depois das subalíneas, no mesmo item: entrou no fim da última.");
+      const ultima = subalineas.at(-1)!;
+      ultima.content = [...(ultima.content ?? []), { type: "text", text: " " }, ...depois];
+    }
+    return {
+      ...comConteudo(lerInline(ctx, item.inicio, abre)),
+      ...(subalineas.length > 0 ? { subalineas } : {}),
+    };
+  });
+  return { type: "alineas", itens: itens.length > 0 ? itens : [{}] };
 }
 
 function comRotulo(rotulo: string, content: NoInline[], negrito: boolean): NoInline[] {

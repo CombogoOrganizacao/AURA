@@ -301,3 +301,45 @@ test("o .doc antigo é recusado, com o caminho para salvar como .docx", async ({
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.locator(".ProseMirror p").first()).toHaveText("Texto da introdução.");
 });
+
+// Fase 10, passo 10.2.5: as alíneas do .docx do AURA voltam como alíneas,
+// pelos estilos Alinea e Subalinea, no navegador (mammoth e DOMParser).
+test("as alíneas e subalíneas do .docx do AURA voltam como alíneas", async ({ page }) => {
+  const aberto = tresSecoes();
+  await abrirDocumento(page, aberto);
+  const documento = tresSecoes();
+  const alineas: NoConteudo = {
+    type: "alineas",
+    itens: [
+      { content: [{ type: "text", text: "primeira;" }] },
+      {
+        content: [{ type: "text", text: "segunda:" }],
+        subalineas: [
+          { content: [{ type: "text", text: "sub um;" }] },
+          { content: [{ type: "text", text: "sub dois;" }] },
+        ],
+      },
+      { content: [{ type: "text", text: "terceira." }] },
+    ],
+  };
+  documento.sections = [{ ...secao("s1", 0, "Objetivos", "Os objetivos:"), nivel: 1 }];
+  documento.sections[0].content.push(alineas);
+  await importar(page, await Packer.toBuffer(fromDocumento(documento, new Map())));
+
+  const dialogo = page.getByRole("dialog", { name: "Importar do Word" });
+  await dialogo.getByRole("radio", { name: /Substituir o conteúdo de/ }).check({ force: true });
+  await expect(dialogo).not.toContainText("viraram um parágrafo por item");
+  await dialogo.getByRole("button", { name: "Substituir" }).click();
+  await expect(dialogo).toBeHidden();
+
+  await expect
+    .poll(async () => (await documentoSalvo(page, aberto.id)).sections[0]?.content.at(-1))
+    .toEqual(alineas);
+  await expect(page.locator(".ProseMirror ol.alineas > li")).toHaveText([
+    "primeira;",
+    "segunda:",
+    "sub um;",
+    "sub dois;",
+    "terceira.",
+  ]);
+});
