@@ -153,6 +153,17 @@ const SOBRESCRITAS = String.raw`% A classe já carrega o hyperref; carregar de n
 \renewcommand*{\cftfiguredotsep}{\cftnodots}
 \renewcommand*{\cfttabledotsep}{\cftnodots}
 
+% Alíneas e subalíneas (Fase 10) com os recuos do .docx (convenção do AURA):
+% a letra no recuo de parágrafo (1,25 cm) e o texto a 2 cm; o travessão sob o
+% texto da alínea e o texto da subalínea 0,5 cm adiante. A classe põe o texto
+% logo depois da letra, a uma distância que muda com a largura dela.
+% \setlist* acrescenta às opções da classe; \setlist as trocaria todas, e a
+% lista perderia o rótulo "a)" ("Undefined label" no enumitem).
+% Sem espaço entre os itens nem antes da lista, como o .docx: o parsep do
+% enumitem punha um respiro a mais entre uma alínea e outra.
+\setlist*[alineas,1]{labelindent=1.25cm,labelwidth=0.75cm,labelsep=0pt,leftmargin=2cm,align=left,parsep=0pt,partopsep=0pt}
+\setlist*[subalineas,1]{labelindent=0pt,labelwidth=0.5cm,labelsep=0pt,leftmargin=0.5cm,align=left,parsep=0pt,partopsep=0pt}
+
 % Cabeçalho só com o número da página, no alto à direita, sem o título da
 % seção e sem traço (14724 §5.3). A classe põe os dois.
 \makeoddhead{abntheadings}{}{}{\ABNTEXfontereduzida\thepage}

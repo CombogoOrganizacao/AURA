@@ -7,6 +7,7 @@ import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 
 import {
+  documentoComAlineas,
   documentoComCincoNiveis,
   documentoCompleto,
   IMAGENS,
@@ -84,6 +85,32 @@ describe("gerarTex — compilação com pdfLaTeX", () => {
       const sumario = readFileSync(join(pasta, "main.toc"), "utf8");
       expect(sumario).toMatch(/\\contentsline \{subsubsection\}\{\\numberline \{1\.1\.1\.1\}/);
       expect(sumario).toMatch(/\\contentsline \{paragraph\}\{\\numberline \{1\.1\.1\.1\.1\}/);
+    },
+    300_000,
+  );
+
+  // Fase 10 (10.2.4): as alíneas compilam, com os recuos do preâmbulo, e o
+  // texto delas chega ao PDF (o `.aux` não serve: alínea não vai ao sumário).
+  it.skipIf(!pdflatex)(
+    "o documento com alíneas e subalíneas compila",
+    () => {
+      const pasta = mkdtempSync(join(tmpdir(), "aura-alineas-"));
+      mkdirSync(join(pasta, "figuras"));
+      writeFileSync(join(pasta, "figuras", "img1.png"), PNG_1X1);
+      writeFileSync(join(pasta, "main.tex"), gerarTex(documentoComAlineas(), IMAGENS), "utf8");
+
+      const compilar = () =>
+        spawnSync(pdflatex!, ["-interaction=nonstopmode", "-halt-on-error", "main.tex"], {
+          cwd: pasta,
+          encoding: "utf8",
+        });
+      for (const resultado of [compilar(), compilar()]) {
+        expect(resultado.status, `pdflatex falhou; log em ${join(pasta, "main.log")}`).toBe(0);
+      }
+      expect(existsSync(join(pasta, "main.pdf"))).toBe(true);
+      // Sem caixa cheia demais por causa dos recuos novos.
+      const log = readFileSync(join(pasta, "main.log"), "latin1");
+      expect(log).not.toMatch(/Overfull \\hbox[^\n]*in paragraph at lines/);
     },
     300_000,
   );

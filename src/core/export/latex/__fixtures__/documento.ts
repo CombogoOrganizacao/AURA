@@ -50,6 +50,37 @@ export function documentoComCincoNiveis(): Documento {
   return documento;
 }
 
+// Fase 10: o documento completo com um bloco de alíneas na seção de
+// objetivos, com subalíneas, citação e nota. Separado de `documentoCompleto()`
+// pelo mesmo motivo de `documentoComCincoNiveis()`.
+export const ALINEAS_DE_TESTE: Documento["sections"][number]["content"][number] = {
+  type: "alineas",
+  itens: [
+    { content: [{ type: "text", text: "levantar 100% dos dados;" }] },
+    {
+      content: [{ type: "text", text: "analisar os dados:" }],
+      subalineas: [
+        {
+          content: [
+            { type: "text", text: "por região" },
+            { type: "nota_rodape", texto: "Nota da subalínea." },
+            { type: "text", text: ";" },
+          ],
+        },
+        { content: [{ type: "text", text: "por ano;" }] },
+      ],
+    },
+    { content: [{ type: "text", text: "publicar." }] },
+  ],
+};
+
+export function documentoComAlineas(): Documento {
+  const documento = documentoCompleto();
+  const objetivos = documento.sections.find((secao) => secao.id === "s-obj")!;
+  objetivos.content = [...objetivos.content, structuredClone(ALINEAS_DE_TESTE)];
+  return documento;
+}
+
 export function documentoCompleto(): Documento {
   const documento = novoDocumento();
   Object.assign(documento.metadados, {

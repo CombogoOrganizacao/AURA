@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { trechosDaCitacaoLonga, trechosDoInline } from "../../document/elements/trechos";
 import type { NoCitacaoLonga, NoParagrafo } from "../../document/types";
 import {
+  documentoComAlineas,
   documentoComCincoNiveis,
   documentoCompleto,
   FREIRE,
@@ -46,6 +47,15 @@ describe("gerarTex — preâmbulo (docs/latex-abntex.md §4)", () => {
     expect(tex).toContain("\\renewcommand*{\\cftparagraphdotsep}{\\cftnodots}");
     expect(tex).toContain("\\setbeforeparaskip{18pt}");
     expect(tex).toContain("\\setafterparaskip{18pt}");
+  });
+
+  it("alíneas com os recuos do .docx: letra a 1,25 cm, texto a 2 cm; subalínea 0,5 cm adiante", () => {
+    expect(tex).toContain(
+      "\\setlist*[alineas,1]{labelindent=1.25cm,labelwidth=0.75cm,labelsep=0pt,leftmargin=2cm,align=left,parsep=0pt,partopsep=0pt}",
+    );
+    expect(tex).toContain(
+      "\\setlist*[subalineas,1]{labelindent=0pt,labelwidth=0.5cm,labelsep=0pt,leftmargin=0.5cm,align=left,parsep=0pt,partopsep=0pt}",
+    );
   });
 
   it("títulos em 12 pt e 18 pt entre título e texto, como o .docx (14724 §5.2.2)", () => {
@@ -147,6 +157,29 @@ describe("gerarTex — texto do aluno escapado", () => {
     expect(tex).toContain(
       "\\chapter[\\texorpdfstring{\\protect\\MakeUppercase{Introdução}}{Introdução}]{Introdução}",
     );
+  });
+
+  // Fase 10 (10.2.4): alíneas nos ambientes do abnTeX2, sem a marcação como
+  // texto (a classe a põe), com o texto escapado e a nota no lugar.
+  it("alíneas e subalíneas nos ambientes alineas e subalineas", () => {
+    const comAlineas = gerarTex(documentoComAlineas(), IMAGENS);
+    const inicio = comAlineas.indexOf("\\begin{alineas}");
+    const fim = comAlineas.indexOf("\\end{alineas}") + "\\end{alineas}".length;
+    expect(inicio).toBeGreaterThan(-1);
+    expect(comAlineas.slice(inicio, fim)).toBe(
+      [
+        "\\begin{alineas}",
+        "  \\item levantar 100\\% dos dados;",
+        "  \\item analisar os dados:",
+        "  \\begin{subalineas}",
+        "    \\item por região\\footnote{Nota da subalínea.};",
+        "    \\item por ano;",
+        "  \\end{subalineas}",
+        "  \\item publicar.",
+        "\\end{alineas}",
+      ].join("\n"),
+    );
+    expect(comAlineas).not.toContain("a) levantar");
   });
 
   // Fase 10 (10.1.4): o abnTeX2 numera até o quinto nível; o quarto é

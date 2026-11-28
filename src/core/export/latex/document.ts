@@ -1,7 +1,6 @@
 import katex from "katex";
 
 import { gerarListaDeAbreviaturas } from "../../document/elements/abreviaturas";
-import { linhasDasAlineas } from "../../document/elements/alineas";
 import { gerarAnexos } from "../../document/elements/anexos";
 import { gerarApendices } from "../../document/elements/apendices";
 import { gerarCapa } from "../../document/elements/capa";
@@ -41,6 +40,7 @@ import type {
   Documento,
   ElementoPosTextual,
   Metadados,
+  NoAlineas,
   NoCitacaoLonga,
   NoConteudo,
   NoFigura,
@@ -157,6 +157,26 @@ function inlineLatex(content: readonly NoInline[] | undefined, references: reado
 
 function paragrafo(texto: string): string {
   return `${texto}\n`;
+}
+
+// Alíneas e subalíneas (Fase 10, passo 10.2.4): os ambientes `alineas` e
+// `subalineas` do abnTeX2 (`abntex2.cls`, conferido no MiKTeX), que numeram
+// "a)" e põem o travessão sozinhos. A marcação nunca vai como texto, como no
+// `.docx`. Os recuos estão no preâmbulo (`preambulo.ts`).
+function alineas(no: NoAlineas, references: readonly Referencia[]): string {
+  const linhas = ["\\begin{alineas}"];
+  for (const item of no.itens) {
+    linhas.push(`  \\item ${inlineLatex(item.content, references)}`);
+    if (item.subalineas) {
+      linhas.push("  \\begin{subalineas}");
+      for (const sub of item.subalineas) {
+        linhas.push(`    \\item ${inlineLatex(sub.content, references)}`);
+      }
+      linhas.push("  \\end{subalineas}");
+    }
+  }
+  linhas.push("\\end{alineas}");
+  return linhas.join("\n") + "\n";
 }
 
 function citacaoLonga(no: NoCitacaoLonga, references: readonly Referencia[]): string {
@@ -350,19 +370,8 @@ function bloco(no: NoConteudo, references: readonly Referencia[], imagens: Image
       return figura(no, imagens);
     case "tabela":
       return tabela(no, references);
-    // Provisório até o passo 10.2.4 (ambientes `alineas` e `subalineas`):
-    // cada linha como parágrafo, com a marcação escrita na frente.
     case "alineas":
-      return linhasDasAlineas(no)
-        .map((linha) =>
-          paragrafo(
-            inlineLatex(
-              [{ type: "text", text: `${linha.marcador} ` }, ...(linha.content ?? [])],
-              references,
-            ),
-          ),
-        )
-        .join("\n");
+      return alineas(no, references);
   }
 }
 
