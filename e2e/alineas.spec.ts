@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { documentoSalvo } from "./apoio";
+import type { Documento } from "../src/core/document/types";
+
+import { abrirDocumento, documentoSalvo, tresSecoes } from "./apoio";
 
 // Fase 10, passo 10.2.2: alíneas e subalíneas no editor (NBR 6024). A letra e
 // o travessão não são texto: vêm do CSS. O que se confere é a estrutura
@@ -119,4 +121,68 @@ test("o botão transforma parágrafos em alíneas e as alíneas de volta em par�
   await botao.click();
   await expect(page.locator(".ProseMirror ol.alineas")).toHaveCount(0);
   await expect(page.locator(".ProseMirror p")).toHaveText(["Um;", "Dois."]);
+});
+
+// Fase 10, passo 10.2.7: as alíneas na prévia paginada (a letra de verdade,
+// que a tela só desenha pelo CSS), na busca e nas estatísticas.
+function trabalhoComAlineas(): Documento {
+  const documento = tresSecoes();
+  documento.sections[0].content = [
+    { type: "paragraph", content: [{ type: "text", text: "Os objetivos são:" }] },
+    {
+      type: "alineas",
+      itens: [
+        { content: [{ type: "text", text: "levantar os dados;" }] },
+        {
+          content: [{ type: "text", text: "analisar os dados:" }],
+          subalineas: [
+            { content: [{ type: "text", text: "por região;" }] },
+            { content: [{ type: "text", text: "por município;" }] },
+          ],
+        },
+        { content: [{ type: "text", text: "publicar." }] },
+      ],
+    },
+  ];
+  return documento;
+}
+
+test("prévia: as letras e o travessão das alíneas, com o texto", async ({ page }) => {
+  await abrirDocumento(page, trabalhoComAlineas());
+  await page.getByRole("button", { name: "Prévia", exact: true }).click();
+  const tela = page.getByRole("dialog", { name: "Prévia do trabalho" });
+  await expect(tela.getByRole("status")).toHaveText(/\d+ páginas?/, { timeout: 30_000 });
+  await expect(page.locator(".pagedjs_page .pv-alinea")).toHaveText([
+    "a)levantar os dados;",
+    "b)analisar os dados:",
+    "–por região;",
+    "–por município;",
+    "c)publicar.",
+  ]);
+  await expect(page.locator(".pagedjs_page .pv-subalinea")).toHaveCount(2);
+});
+
+test("busca: acha o termo dentro da subalínea e o realça na linha certa", async ({ page }) => {
+  await abrirDocumento(page, trabalhoComAlineas());
+  await page.locator(".ProseMirror p").first().click();
+  await page.keyboard.press("ControlOrMeta+f");
+  const busca = page.getByRole("search", { name: "Localizar e substituir" });
+  await busca.getByRole("textbox", { name: "Localizar" }).fill("município");
+  await expect(busca).toContainText("1 resultado");
+  // Realçado na subalínea, e só nela; Enter a torna a ocorrência atual.
+  const naSubalinea = page.locator(".ProseMirror ol.alineas > li[data-subalinea] .realce-busca");
+  await expect(naSubalinea).toHaveText("município");
+  await expect(page.locator(".ProseMirror .realce-busca")).toHaveCount(1);
+  await busca.getByRole("textbox", { name: "Localizar" }).press("Enter");
+  await expect(
+    page.locator(".ProseMirror ol.alineas > li[data-subalinea] .realce-busca-atual"),
+  ).toHaveText("município");
+});
+
+test("estatísticas: cada alínea e subalínea conta como parágrafo", async ({ page }) => {
+  await abrirDocumento(page, trabalhoComAlineas());
+  const barra = page.getByRole("region", { name: "Estatísticas do texto" });
+  // Introdução (título), "Os objetivos são:", cinco linhas de alínea, e as
+  // outras duas seções com título e parágrafo: 11 parágrafos.
+  await expect(barra).toContainText("11 parágrafos");
 });
