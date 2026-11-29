@@ -14,8 +14,9 @@ Firebase Auth atrás de uma interface), `sessao-provider.tsx` (`useSessao()`:
 quem está usando), `armazenamento.ts` (o banco do navegador da conta, com a
 sincronização por cima quando o e-mail está confirmado), `migracao.ts`
 (trabalhos sem conta levados para a conta), `meusDados.ts` ("Baixar meus
-dados" e "Excluir minha conta") e `reduzirImagem.ts` (imagens grandes
-reduzidas ao entrar).
+dados" e "Excluir minha conta"), `termos.ts` (os termos em vigor e o aceite
+de cada conta, passo 9.9.4; sem texto aprovado, nada aparece) e
+`reduzirImagem.ts` (imagens grandes reduzidas ao entrar).
 
 **Entra:** código que toca `window`, `localStorage`, IndexedDB, `fetch` ou
 qualquer biblioteca de navegador, sempre atrás de uma interface que `src/core/`
