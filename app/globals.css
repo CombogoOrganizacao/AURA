@@ -377,36 +377,33 @@
 }
 
 /* Alíneas e subalíneas (Fase 10, `alineas`/`alinea`, passo 10.2.2). A letra
-   e o travessão não são texto do documento: vêm do contador. `lower-alpha`
-   depois do "z" dá "aa", como `marcadorDaAlinea()`. Recuo (convenção do
-   AURA, a norma não dá a medida): a letra no recuo de parágrafo (1,25 cm), o
-   texto a 2 cm e as linhas seguintes sob a primeira letra dele; o travessão
-   da subalínea sob o texto da alínea (2 cm) e o texto dela a 2,5 cm. Os
-   mesmos valores da prévia (`components/previa/estilos.ts`). */
+   e o travessão não são texto do documento: são decorações
+   (`components/editor/marcadoresAlineas.ts`), texto na tela que o leitor de
+   tela lê. Até 29/11/2026 vinham de um contador CSS, que o Chrome não expunha
+   à acessibilidade. Recuo (convenção do AURA, a norma não dá a medida): a
+   letra no recuo de parágrafo (1,25 cm), o texto a 2 cm e as linhas seguintes
+   sob a primeira letra dele; o travessão da subalínea sob o texto da alínea
+   (2 cm) e o texto dela a 2,5 cm. Os mesmos valores da prévia
+   (`components/previa/estilos.ts`). */
 .ProseMirror ol.alineas {
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: alinea;
 }
 .ProseMirror ol.alineas > li {
   position: relative;
   padding-left: 2cm;
 }
-.ProseMirror ol.alineas > li:not([data-subalinea]) {
-  counter-increment: alinea;
-}
-.ProseMirror ol.alineas > li::before {
-  position: absolute;
-  left: var(--doc-indent-paragrafo);
-  content: counter(alinea, lower-alpha) ")";
-}
 .ProseMirror ol.alineas > li[data-subalinea] {
   padding-left: 2.5cm;
 }
-.ProseMirror ol.alineas > li[data-subalinea]::before {
+.ProseMirror .alinea-marcador {
+  position: absolute;
+  left: var(--doc-indent-paragrafo);
+  user-select: none;
+}
+.ProseMirror .alinea-marcador-sub {
   left: 2cm;
-  content: "\2013";
 }
 
 /* Citação no texto (passo 4.10). Aspas e chamada NÃO são texto do documento:

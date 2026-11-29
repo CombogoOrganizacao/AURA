@@ -6,10 +6,10 @@ import { backspaceNaAlinea, enterNaAlinea, shiftTabNaAlinea, tabNaAlinea } from 
 // docs/schema-tiptap.md §4.4. O bloco tem uma ou mais linhas; cada linha é
 // texto (inline, como o parágrafo, com citação e nota) e diz se é subalínea.
 //
-// **Sem marcação no texto.** "a)" e o travessão vêm do CSS
-// (`app/globals.css`, contador `lower-alpha`, que depois do "z" também dá
-// "aa", como `marcadorDaAlinea()`): o aluno não os digita, e inserir um item
-// no meio reletra os seguintes. É um `<ol>`, para o leitor de tela anunciar
+// **Sem marcação no texto.** "a)" e o travessão são decorações
+// (`components/editor/marcadoresAlineas.ts`), calculadas por
+// `marcadorDaAlinea()`: o aluno não os digita, e inserir um item no meio
+// reletra os seguintes. É um `<ol>`, para o leitor de tela anunciar
 // a lista e o número de itens.
 export const Alineas = Node.create({
   name: "alineas",
@@ -23,7 +23,13 @@ export const Alineas = Node.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["ol", mergeAttributes(HTMLAttributes, { "data-alineas": "", class: "alineas" }), 0];
+    // `role="list"` explícito: com `list-style: none`, o Safari tira do `<ol>`
+    // o papel de lista, e o VoiceOver deixa de anunciá-la.
+    return [
+      "ol",
+      mergeAttributes(HTMLAttributes, { "data-alineas": "", class: "alineas", role: "list" }),
+      0,
+    ];
   },
 });
 

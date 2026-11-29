@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { cadastrar, novoEmail, SENHA, SIMULADOR_BANCO, uidDe } from "./apoio";
@@ -7,6 +8,9 @@ import { cadastrar, novoEmail, SENHA, SIMULADOR_BANCO, uidDe } from "./apoio";
 // pela configuração destes testes).
 
 const PROJETO = "demo-aura";
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const violacoes = async (page: import("@playwright/test").Page) =>
+  (await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => v.id);
 const aceiteNaNuvem = (uid: string) =>
   `${SIMULADOR_BANCO}/v1/projects/${PROJETO}/databases/(default)/documents/users/${uid}/conta/aceite`;
 
@@ -44,6 +48,7 @@ test("os textos abrem em páginas próprias, a partir do cadastro", async ({ pag
   ]);
   await expect(aba.getByRole("heading", { name: "Termos de uso (texto de teste)" })).toBeVisible();
   await expect(aba.getByText("Em vigor desde 29 de novembro de 2026.")).toBeVisible();
+  expect(await violacoes(aba)).toEqual([]);
   await aba.getByRole("link", { name: "Política de privacidade" }).click();
   await expect(
     aba.getByRole("heading", { name: "Política de privacidade (texto de teste)" }),
@@ -71,6 +76,7 @@ test("termos mudaram: a conta vê a tela de aceite e só segue depois de aceitar
   await page.reload();
   await expect(page.getByRole("heading", { name: "Os termos do AURA mudaram" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Novo documento" })).toHaveCount(0);
+  expect(await violacoes(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Aceitar e continuar" }).click();
   await expect(page.getByText("Para continuar, aceite os termos e a política.")).toBeVisible();

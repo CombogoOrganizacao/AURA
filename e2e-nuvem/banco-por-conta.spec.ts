@@ -187,7 +187,13 @@ test("sem saber quem está, nenhum trabalho abre", async ({ page }) => {
   });
   for (const rota of ["/documentos", endereco]) {
     await page.goto(rota);
-    await expect(page.getByText("Não foi possível verificar a sua conta.")).toBeVisible();
+    // 20 s, e não os 5 do padrão: a rota acima lê o texto de cada arquivo que
+    // a página baixa, e com a suíte inteira no Firefox a mensagem passou dos
+    // 5 s duas vezes (28 e 29/11/2026; isolado, 70 de 70). Esperar mais não
+    // abre trabalho nenhum: é o que as duas linhas seguintes conferem.
+    await expect(page.getByText("Não foi possível verificar a sua conta.")).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page.locator(".ProseMirror")).toHaveCount(0);
     await expect(page.locator("tbody tr")).toHaveCount(0);
     await page.waitForLoadState("networkidle");

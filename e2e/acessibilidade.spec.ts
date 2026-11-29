@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { confirmarTabela } from "./apoio";
+import type { Documento } from "../src/core/document/types";
+import { abrirDocumento, confirmarTabela, tresSecoes } from "./apoio";
 
 // Passo 6.6.4 — revisão de acessibilidade básica. Três garantias:
 // - nenhuma violação WCAG 2.1 A/AA que o axe-core detecte, nas telas e nos
@@ -191,4 +192,99 @@ test("grade da tabela: o Enter num botão faz o que o clique faz", async ({ page
 
   await expect(linhas).toHaveCount(antes + 1);
   await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+// Fase 10 (seções até a quinária e alíneas), revisão de 29/11/2026. O axe nos
+// estados novos; o leitor de tela recebendo a letra da alínea; e o botão
+// Alíneas pelo teclado.
+function trabalhoDaFase10(): Documento {
+  const documento = tresSecoes();
+  documento.sections = [
+    { ...documento.sections[0], titulo: "Objetivos" },
+    ...([2, 3, 4, 5] as const).map((nivel, i) => ({
+      id: `n${nivel}`,
+      ordem: i + 1,
+      nivel,
+      titulo: `Seção de nível ${nivel}`,
+      content: [
+        { type: "paragraph" as const, content: [{ type: "text" as const, text: "Texto." }] },
+      ],
+    })),
+  ];
+  documento.sections[0].content = [
+    { type: "paragraph", content: [{ type: "text", text: "Os objetivos são" }] },
+    {
+      type: "alineas",
+      itens: [
+        { content: [{ type: "text", text: "Levantar os dados" }] },
+        {
+          content: [{ type: "text", text: "analisar os dados:" }],
+          subalineas: [{ content: [{ type: "text", text: "por ano;" }] }],
+        },
+      ],
+    },
+  ];
+  return documento;
+}
+
+test.describe("Fase 10: níveis 4 e 5, alíneas e os avisos novos", () => {
+  test("axe: editor com alíneas e cinco níveis, cursor na alínea, conferência e prévia", async ({
+    page,
+  }) => {
+    await abrirDocumento(page, trabalhoDaFase10());
+    await semViolacoes(page, "editor com alíneas");
+
+    await page.locator(".ProseMirror ol.alineas > li", { hasText: "por ano;" }).click();
+    await expect(page.getByRole("button", { name: /^Alíneas — a\), b\), c\)/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await semViolacoes(page, "cursor na alínea");
+
+    // A pontuação fora da norma gera os avisos novos (alíneas e salto de
+    // nível não há aqui; a pontuação, sim): o painel com eles.
+    await expect(page.getByText(/não termina em/).first()).toBeVisible({ timeout: 10_000 });
+    await semViolacoes(page, "conferência com os avisos de alínea");
+
+    await page.getByRole("button", { name: "Prévia", exact: true }).click();
+    const tela = page.getByRole("dialog", { name: "Prévia do trabalho" });
+    await expect(tela.getByRole("status")).toHaveText(/\d+ páginas?/, { timeout: 30_000 });
+    await semViolacoes(page, "prévia com alíneas");
+  });
+
+  test("o leitor de tela recebe a letra e o travessão de cada alínea", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "a árvore de acessibilidade é lida pelo protocolo do Chrome",
+    );
+    await abrirDocumento(page, trabalhoDaFase10());
+    await expect(page.locator(".ProseMirror .alinea-marcador")).toHaveCount(3);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Accessibility.enable");
+    const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
+      nodes: { role?: { value: string }; name?: { value: string }; ignored: boolean }[];
+    };
+    const textos = nodes
+      .filter((no) => !no.ignored && no.role?.value === "StaticText")
+      .map((no) => (no.name?.value ?? "").trim());
+    for (const marca of ["a)", "b)", "–"]) expect(textos).toContain(marca);
+    // E a lista é lista, com os itens.
+    const papeis = nodes.filter((no) => !no.ignored).map((no) => no.role?.value);
+    expect(papeis).toContain("list");
+    expect(papeis.filter((papel) => papel === "listitem").length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("o botão Alíneas funciona pelo teclado, e mostra o foco", async ({ page }) => {
+    await abrirDocumento(page, tresSecoes());
+    await page.locator(".ProseMirror p").first().click();
+    const botao = page.getByRole("button", { name: /^Alíneas — a\), b\), c\)/ });
+    await botao.focus();
+    await expect(botao).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".ProseMirror ol.alineas > li")).toHaveCount(1);
+    await expect(botao).toHaveAttribute("aria-pressed", "true");
+  });
 });

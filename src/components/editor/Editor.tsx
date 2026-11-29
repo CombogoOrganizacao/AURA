@@ -53,6 +53,7 @@ import { AvisoPaginacao } from "./AvisoPaginacao";
 import { BarraEstatisticas } from "./BarraEstatisticas";
 import { BuscaSubstituicao, type CampoDaBusca } from "./BuscaSubstituicao";
 import { atualizarReferenciasDasChamadas, ChamadasDeCitacao } from "./chamadas";
+import { MarcadoresAlineas } from "./marcadoresAlineas";
 import { CitacaoNarrativaView } from "./nodes/CitacaoNarrativaView";
 import { FiguraView } from "./nodes/FiguraView";
 import { FormulaInlineView } from "./nodes/FormulaInlineView";
@@ -241,6 +242,7 @@ export function Editor({
       // Alíneas e subalíneas (Fase 10, passo 10.2.2), pelo botão "Alíneas".
       Alineas,
       Alinea,
+      MarcadoresAlineas,
       // Figura e tabela (passo 3.6.3) — inseridas pela toolbar
       // (`Toolbar.tsx`), a tabela só no desktop. `linha_tabela`/
       // `celula_tabela` não têm node view próprio: são desenhadas pelo

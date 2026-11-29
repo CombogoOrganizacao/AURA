@@ -23,6 +23,7 @@ export function CaixaAceite({
       className="text-bordo-700 underline hover:text-bordo-800"
     >
       {rotulo}
+      <span className="sr-only"> (abre em outra aba)</span>
     </Link>
   );
   return (

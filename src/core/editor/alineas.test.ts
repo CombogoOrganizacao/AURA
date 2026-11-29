@@ -9,6 +9,7 @@ import {
   alternarAlineas,
   backspaceNaAlinea,
   enterNaAlinea,
+  marcadoresNaTela,
   naAlinea,
   shiftTabNaAlinea,
   tabNaAlinea,
@@ -182,6 +183,47 @@ describe("Backspace no começo da linha", () => {
       false,
     );
     expect(aplicar(estado([bloco(a("Um"))], "Um", 1), backspaceNaAlinea).tratou).toBe(false);
+  });
+});
+
+// A marcação que a tela desenha como texto (decoração), para o leitor de tela
+// ler a letra (29/11/2026).
+describe("marcadoresNaTela", () => {
+  const estadoDe = (conteudo: NoPM[]) =>
+    EditorState.create({
+      schema,
+      doc: schema.nodes.doc.create(null, [
+        schema.nodes.secao.create({ id: "s1", nivel: 1, titulo: "" }, conteudo),
+      ]),
+    });
+
+  it("letra nas alíneas, travessão nas subalíneas, logo no começo de cada linha", () => {
+    const estado = estadoDe([
+      p("Antes"),
+      bloco(a("Um"), a("Sub", true), a("Dois")),
+      p("Entre"),
+      bloco(a("Outro")),
+    ]);
+    const marcas = marcadoresNaTela(estado.doc);
+    expect(marcas.map((m) => [m.marcador, m.subalinea])).toEqual([
+      ["a)", false],
+      ["–", true],
+      ["b)", false],
+      ["a)", false],
+    ]);
+    // A posição é o começo do texto da linha.
+    expect(marcas.map((m) => estado.doc.resolve(m.posicao).parent.textContent)).toEqual([
+      "Um",
+      "Sub",
+      "Dois",
+      "Outro",
+    ]);
+    expect(marcas.every((m) => estado.doc.resolve(m.posicao).parentOffset === 0)).toBe(true);
+  });
+
+  it("subalínea na primeira linha é marcada como alínea (como na serialização)", () => {
+    const estado = estadoDe([bloco(a("Solta", true), a("Dois"))]);
+    expect(marcadoresNaTela(estado.doc).map((m) => m.marcador)).toEqual(["a)", "b)"]);
   });
 });
 

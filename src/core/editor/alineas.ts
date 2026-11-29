@@ -1,6 +1,8 @@
 import type { Node as NoPM, ResolvedPos } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 
+import { MARCADOR_SUBALINEA, marcadoresDasLinhas } from "../document/elements/alineas";
+
 // Comandos das alíneas no editor (Fase 10, passo 10.2.2). Funções puras sobre
 // o estado do ProseMirror, sem React nem DOM, testadas com `EditorState`
 // (`alineas.test.ts`), como `novaSecao.ts`.
@@ -210,4 +212,38 @@ export function backspaceNaAlinea(state: EditorState, dispatch?: Despachar): boo
     dispatch(tr.scrollIntoView());
   }
   return true;
+}
+
+// --- Marcação na tela ----------------------------------------------------------
+
+export interface MarcadorNaTela {
+  // Onde o texto da linha começa: a marcação fica logo antes.
+  posicao: number;
+  marcador: string;
+  subalinea: boolean;
+}
+
+// As marcações de todas as linhas de alínea do documento, para a tela as
+// desenhar como texto (e o leitor de tela as ler: a letra feita por contador
+// CSS não chega à árvore de acessibilidade do Chrome, visto em 29/11/2026).
+// Só desce por onde pode haver alínea: não abre parágrafos, tabelas nem átomos.
+export function marcadoresNaTela(doc: NoPM): MarcadorNaTela[] {
+  const saida: MarcadorNaTela[] = [];
+  doc.descendants((no, pos) => {
+    if (no.type.name !== "alineas")
+      return !no.isTextblock && !no.isAtom && no.type.name !== "tabela";
+    const subalineas: boolean[] = [];
+    no.forEach((linha) => subalineas.push(linha.attrs.subalinea === true));
+    const marcadores = marcadoresDasLinhas(subalineas);
+    no.forEach((_, deslocamento, indice) => {
+      saida.push({
+        // Dentro do bloco (+1), o começo da linha, e dentro dela (+1).
+        posicao: pos + 1 + deslocamento + 1,
+        marcador: marcadores[indice],
+        subalinea: marcadores[indice] === MARCADOR_SUBALINEA,
+      });
+    });
+    return false;
+  });
+  return saida;
 }

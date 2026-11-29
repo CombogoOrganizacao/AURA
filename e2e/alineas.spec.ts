@@ -5,22 +5,15 @@ import type { Documento } from "../src/core/document/types";
 import { abrirDocumento, documentoSalvo, tresSecoes } from "./apoio";
 
 // Fase 10, passo 10.2.2: alíneas e subalíneas no editor (NBR 6024). A letra e
-// o travessão não são texto: vêm do CSS. O que se confere é a estrutura
-// (`li`, `data-subalinea`), a marcação desenhada e que ela sobrevive a
+// o travessão não são texto do documento: são decorações, texto na tela que o
+// leitor de tela lê (`marcadoresAlineas.ts`). O que se confere é a estrutura
+// (`li`, `data-subalinea`), a marcação de cada linha e que ela sobrevive a
 // recarregar a página.
 
-// O navegador devolve o `content` do `::before` sem resolver o contador
-// ("counter(alinea, lower-alpha) \")\""): o que se confere aqui é o tipo de
-// marcação de cada linha, letra ou travessão. A letra calculada aparece na
-// prévia (`marcadorDaAlinea()`), conferida em `alineasNoDocumento.test.ts`.
 async function marcadores(page: Page): Promise<string[]> {
-  return page.locator(".ProseMirror ol.alineas > li").evaluateAll((itens) =>
-    itens.map((li) => {
-      const conteudo = getComputedStyle(li, "::before").content;
-      if (conteudo.includes("counter(alinea, lower-alpha)")) return "letra";
-      return conteudo.replace(/"/g, "");
-    }),
-  );
+  return page
+    .locator(".ProseMirror ol.alineas > li .alinea-marcador")
+    .evaluateAll((marcas) => marcas.map((marca) => (marca.textContent ?? "").trim()));
 }
 
 test("cria alíneas e subalíneas pelo teclado, sai delas e as mantém ao recarregar", async ({
@@ -53,9 +46,9 @@ test("cria alíneas e subalíneas pelo teclado, sai delas e as mantém ao recarr
   // mover o cursor pelo teclado dependeria do `selectionchange` chegar antes
   // da tecla seguinte, e o teste mediria a pressa do robô.
   await page.keyboard.press("Shift+Tab");
-  await expect.poll(() => marcadores(page)).toEqual(["letra", "letra", "–", "letra"]);
+  await expect.poll(() => marcadores(page)).toEqual(["a)", "b)", "–", "c)"]);
   await page.keyboard.press("Tab");
-  await expect.poll(() => marcadores(page)).toEqual(["letra", "letra", "–", "–"]);
+  await expect.poll(() => marcadores(page)).toEqual(["a)", "b)", "–", "–"]);
   await page.keyboard.press("Enter");
   // Subalínea vazia + Enter: volta a alínea.
   await page.keyboard.press("Enter");
@@ -67,13 +60,13 @@ test("cria alíneas e subalíneas pelo teclado, sai delas e as mantém ao recarr
 
   const itens = page.locator(".ProseMirror ol.alineas > li");
   await expect(itens).toHaveText([
-    "levantar os dados;",
-    "analisar os dados:",
-    "por região;",
-    "por ano;",
-    "publicar.",
+    "a) levantar os dados;",
+    "b) analisar os dados:",
+    "– por região;",
+    "– por ano;",
+    "c) publicar.",
   ]);
-  await expect.poll(() => marcadores(page)).toEqual(["letra", "letra", "–", "–", "letra"]);
+  await expect.poll(() => marcadores(page)).toEqual(["a)", "b)", "–", "–", "c)"]);
   await expect(page.locator(".ProseMirror p", { hasText: "Texto depois." })).toHaveCount(1);
   await expect(page.locator(".ProseMirror p", { hasText: "Os objetivos são:" })).toHaveCount(1);
 
@@ -92,10 +85,10 @@ test("cria alíneas e subalíneas pelo teclado, sai delas e as mantém ao recarr
   await page.reload();
   await expect(itens).toHaveCount(5);
   await expect(page.locator(".ProseMirror ol.alineas > li[data-subalinea]")).toHaveText([
-    "por região;",
-    "por ano;",
+    "– por região;",
+    "– por ano;",
   ]);
-  await expect.poll(() => marcadores(page)).toEqual(["letra", "letra", "–", "–", "letra"]);
+  await expect.poll(() => marcadores(page)).toEqual(["a)", "b)", "–", "–", "c)"]);
 });
 
 test("o botão transforma parágrafos em alíneas e as alíneas de volta em parágrafos", async ({
@@ -115,7 +108,7 @@ test("o botão transforma parágrafos em alíneas e as alíneas de volta em par�
   // clique, e o teste mediria a pressa do robô.
   const botao = page.getByRole("button", { name: /^Alíneas — a\), b\), c\)/ });
   await botao.click();
-  await expect(page.locator(".ProseMirror ol.alineas > li")).toHaveText(["Dois."]);
+  await expect(page.locator(".ProseMirror ol.alineas > li")).toHaveText(["a) Dois."]);
   await expect(page.locator(".ProseMirror p")).toHaveText(["Um;"]);
 
   await botao.click();

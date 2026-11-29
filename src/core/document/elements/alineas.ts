@@ -96,3 +96,14 @@ export function alineasDasLinhas(
   }
   return { type: "alineas", itens };
 }
+
+// A marcação de cada linha a partir só de "é subalínea?", a forma do editor
+// (um nó `alinea` por linha). Mesma regra de `alineasDasLinhas()`: subalínea na
+// primeira linha conta como alínea. É o que a tela desenha
+// (`marcadoresAlineas.ts`), da mesma fonte que a prévia e os exportadores.
+export function marcadoresDasLinhas(subalineas: readonly boolean[]): string[] {
+  let letra = 0;
+  return subalineas.map((subalinea) =>
+    subalinea && letra > 0 ? MARCADOR_SUBALINEA : marcadorDaAlinea(letra++),
+  );
+}

@@ -336,10 +336,10 @@ test("as alíneas e subalíneas do .docx do AURA voltam como alíneas", async ({
     .poll(async () => (await documentoSalvo(page, aberto.id)).sections[0]?.content.at(-1))
     .toEqual(alineas);
   await expect(page.locator(".ProseMirror ol.alineas > li")).toHaveText([
-    "primeira;",
-    "segunda:",
-    "sub um;",
-    "sub dois;",
-    "terceira.",
+    "a) primeira;",
+    "b) segunda:",
+    "– sub um;",
+    "– sub dois;",
+    "c) terceira.",
   ]);
 });

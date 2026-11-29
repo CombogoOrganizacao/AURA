@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoAlineas } from "../types";
-import { MARCADOR_SUBALINEA, marcadorDaAlinea, validarAlineas } from "./alineas";
+import {
+  MARCADOR_SUBALINEA,
+  marcadorDaAlinea,
+  marcadoresDasLinhas,
+  validarAlineas,
+} from "./alineas";
 
 // Alíneas e subalíneas — NBR 6024 por fonte secundária (ver o cabeçalho de
 // `alineas.ts`).
@@ -64,5 +69,15 @@ describe("validarAlineas", () => {
         mensagem: "a alínea b) tem a lista de subalíneas vazia",
       },
     ]);
+  });
+});
+
+describe("marcadoresDasLinhas", () => {
+  it("a forma do editor: letra nas alíneas, travessão nas subalíneas", () => {
+    expect(marcadoresDasLinhas([false, true, true, false])).toEqual(["a)", "–", "–", "b)"]);
+  });
+
+  it("subalínea na primeira linha conta como alínea", () => {
+    expect(marcadoresDasLinhas([true, false])).toEqual(["a)", "b)"]);
   });
 });
