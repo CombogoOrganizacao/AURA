@@ -16,6 +16,7 @@ import { palavrasChaveMinusculas, resumoExtensao, resumoParagrafoUnico } from ".
 import { resumoEstrangeiro, resumoVernaculo } from "./resumos";
 import { secaoComTexto } from "./secaoComTexto";
 import { alineasPontuacao } from "./alineasPontuacao";
+import { saltoDeNivel } from "./saltoDeNivel";
 import { siglaPrimeiraMencao } from "./siglaPrimeiraMencao";
 
 // Registro das regras de verificação — passo 5.2.2. A ordem é a do documento
@@ -38,6 +39,7 @@ export const VERIFICACOES: readonly Verificacao[] = [
   corpoPresente,
   secaoComTexto,
   alineasPontuacao,
+  saltoDeNivel,
   siglaPrimeiraMencao,
   ilustracaoCitada,
   ilustracaoComFonte,
