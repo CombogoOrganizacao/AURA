@@ -16,6 +16,20 @@ function gaveta(page: Page, nome: string) {
   return page.getByRole("dialog", { name: nome });
 }
 
+// Cursor no fim do parágrafo, para digitar ali. O ProseMirror só lê a seleção
+// do navegador no `selectionchange`, que é assíncrono: uma pessoa digita bem
+// depois; o Playwright, não, e o texto entrava onde o clique caiu, no meio de
+// "introdução" (falhou uma vez em 28/11, numa rodada da suíte inteira). Mesma
+// espera de `linha-apos-bloco.spec.ts`, depois do clique e depois do End.
+async function irParaOFim(page: Page, paragrafo: ReturnType<Page["locator"]>) {
+  const aguardarSelecao = () =>
+    page.evaluate(() => new Promise<void>((resolver) => requestAnimationFrame(() => resolver())));
+  await paragrafo.click();
+  await aguardarSelecao();
+  await page.keyboard.press("End");
+  await aguardarSelecao();
+}
+
 test("o texto ocupa a tela, sem rolagem lateral, e as gavetas começam fechadas", async ({
   page,
 }) => {
@@ -42,8 +56,7 @@ test("digita, aplica negrito e troca de seção pela gaveta", async ({ page }) =
 
   // Digitar.
   const introducao = page.locator(".ProseMirror p").first();
-  await introducao.click();
-  await page.keyboard.press("End");
+  await irParaOFim(page, introducao);
   await page.keyboard.type(" Escrito no celular.");
   await expect(introducao).toHaveText("Texto da introdução. Escrito no celular.");
 
@@ -62,8 +75,7 @@ test("digita, aplica negrito e troca de seção pela gaveta", async ({ page }) =
   await expect(resultados).toBeInViewport();
 
   // E escreve na seção nova.
-  await resultados.click();
-  await page.keyboard.press("End");
+  await irParaOFim(page, resultados);
   await page.keyboard.type(" Mais uma linha.");
   await expect(resultados).toHaveText("As respostas do questionário. Mais uma linha.");
 });
@@ -105,8 +117,7 @@ test("um achado de metadado leva da gaveta da conferência ao campo, na outra ga
 test("atravessar os 768 px não remonta o editor: o desfazer continua", async ({ page }) => {
   await abrirDocumento(page, tresSecoes());
   const introducao = page.locator(".ProseMirror p").first();
-  await introducao.click();
-  await page.keyboard.press("End");
+  await irParaOFim(page, introducao);
   await page.keyboard.type(" Antes de girar.");
   await expect(introducao).toHaveText("Texto da introdução. Antes de girar.");
 
