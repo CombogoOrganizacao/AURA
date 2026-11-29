@@ -131,6 +131,24 @@ service cloud.firestore {
         }
       }
 
+      // Aceite da política e dos termos (passo 9.9.4): a versão aceita e a data
+      // do servidor. **Sem exigir e-mail verificado**, ao contrário do resto:
+      // o aceite se grava no cadastro, antes da confirmação. Um documento só,
+      // de dois campos pequenos: não serve para gastar o espaço de ninguém.
+      match /conta/aceite {
+        function proprio() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+
+        allow read, delete: if proprio();
+        allow create, update: if proprio()
+          && novo().keys().hasOnly(['versao', 'aceitoEm'])
+          && novo().keys().hasAll(['versao', 'aceitoEm'])
+          && novo().versao is string
+          && novo().versao.matches('^[A-Za-z0-9.-]{1,64}$')
+          && novo().aceitoEm == request.time;
+      }
+
       // `regras` em JSON: a forma é conferida ao ler, em `rules/presets.ts`.
       match /presets/{presetId} {
         allow read, delete: if dono(uid);

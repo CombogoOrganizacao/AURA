@@ -28,6 +28,10 @@ export default defineConfig({
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-aura",
       NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
       NEXT_PUBLIC_FIREBASE_SIMULADOR: "1",
+      // Os textos de teste da política e dos termos (passo 9.9.4): o cadastro
+      // pede o aceite, como vai pedir com os textos de verdade. Só valem com o
+      // simulador (`src/lib/termos.ts`).
+      NEXT_PUBLIC_AURA_TERMOS_DE_TESTE: "1",
     },
   },
 });

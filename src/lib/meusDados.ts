@@ -10,6 +10,7 @@ import type { AdaptadorPersistencia, ImagemArmazenada } from "@/core/persistence
 
 import { abrirConta } from "./conta";
 import { obterFirestore } from "./firebase";
+import { apagarAceiteDaConta, lerAceiteDaConta } from "./termos";
 
 // "Baixar meus dados" e "Excluir minha conta" (passo 9.9).
 
@@ -18,7 +19,11 @@ import { obterFirestore } from "./firebase";
 export async function juntarMeusDados(
   adaptador: AdaptadorPersistencia,
   conta: MeusDados["conta"],
+  uid: string,
 ): Promise<Uint8Array> {
+  // O aceite dos termos (passo 9.9.4) vem da nuvem, onde fica. Sem rede, o
+  // arquivo sai sem ele, em vez de não sair.
+  const aceite = await lerAceiteDaConta(uid).catch(() => null);
   const trabalhos: TrabalhoParaBaixar[] = [];
   for (const resumo of await adaptador.listarDocumentos()) {
     const documento = await adaptador.carregarDocumento(resumo.id);
@@ -39,7 +44,7 @@ export async function juntarMeusDados(
     trabalhos.push({ documento, versoes, imagens });
   }
   return gerarZipDosDados({
-    conta,
+    conta: aceite ? { ...conta, aceite } : conta,
     trabalhos,
     presets: await adaptador.listarPresets(),
     geradoEm: new Date(),
@@ -89,6 +94,9 @@ export async function excluirTudo(
   }
   // Antes de a conta sair: a tela de entrar, para onde a pessoa vai, diz que deu
   // certo (`contaFoiExcluida`).
+  // O aceite dos termos (passo 9.9.4) sai antes da conta: depois dela, a regra
+  // não deixaria mais apagá-lo.
+  await apagarAceiteDaConta(uid);
   marcar(true);
   try {
     await (await abrirConta()).excluirUsuario();

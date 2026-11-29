@@ -15,7 +15,13 @@ export interface TrabalhoParaBaixar {
 }
 
 export interface MeusDados {
-  conta: { nome: string; email: string; emailConfirmado: boolean };
+  conta: {
+    nome: string;
+    email: string;
+    emailConfirmado: boolean;
+    // O aceite da política e dos termos (passo 9.9.4), se houver.
+    aceite?: { versao: string; aceitoEm: Date | null };
+  };
   trabalhos: TrabalhoParaBaixar[];
   presets: PresetInstituicao[];
   geradoEm: Date;
@@ -43,7 +49,8 @@ const LEIA_ME = `Seus dados no AURA
 
 Este arquivo tem tudo o que o AURA guarda da sua conta:
 
-- conta.json: o nome e o e-mail da conta.
+- conta.json: o nome e o e-mail da conta e, se houver, a versão da política de
+  privacidade e dos termos de uso que você aceitou, com a data.
 - trabalhos/<id>/trabalho.json: cada trabalho, como o AURA o guarda (o texto, os
   dados da capa, as referências).
 - trabalhos/<id>/versoes/<id>.json: o histórico de versões do trabalho.
@@ -59,7 +66,17 @@ const json = (valor: unknown) => JSON.stringify(valor, null, 2);
 export async function gerarZipDosDados(dados: MeusDados): Promise<Uint8Array> {
   const zip = new JSZip();
   zip.file("LEIA-ME.txt", LEIA_ME);
-  zip.file("conta.json", json({ ...dados.conta, geradoEm: dados.geradoEm.toISOString() }));
+  const { aceite, ...conta } = dados.conta;
+  zip.file(
+    "conta.json",
+    json({
+      ...conta,
+      ...(aceite
+        ? { aceite: { versao: aceite.versao, aceitoEm: aceite.aceitoEm?.toISOString() ?? null } }
+        : {}),
+      geradoEm: dados.geradoEm.toISOString(),
+    }),
+  );
   zip.file("presets.json", json(dados.presets));
   for (const { documento, versoes, imagens } of dados.trabalhos) {
     const pasta = zip.folder(`trabalhos/${documento.id}`)!;

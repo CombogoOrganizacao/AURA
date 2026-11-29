@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { novoDocumento } from "../src/core/document/factory";
 import type { Documento } from "../src/core/document/types";
+import { apagarAceite, gravarAceite, lerAceite } from "../src/core/nuvem/aceite";
 import { documentoCompleto } from "../src/core/export/latex/__fixtures__/documento";
 import { executarSuiteDeContrato } from "../src/core/persistence/__tests__/contract";
 import {
@@ -485,5 +486,27 @@ describe("acesso", () => {
     expect(await computador("ana").carregarDocumento(documento.id)).toEqual(
       comTexto(documento, "da ana"),
     );
+  });
+});
+
+// Aceite da política e dos termos (passo 9.9.4), sob as regras.
+describe("aceite dos termos", () => {
+  it("grava no cadastro (e-mail ainda não confirmado), lê com a data do servidor e apaga", async () => {
+    const db = banco("ana", false);
+    expect(await lerAceite(db, "ana")).toBeNull();
+    const antes = Date.now();
+    await gravarAceite(db, "ana", "2026-12-01");
+    const aceite = await lerAceite(banco("ana"), "ana");
+    expect(aceite?.versao).toBe("2026-12-01");
+    expect(aceite?.aceitoEm?.getTime()).toBeGreaterThan(antes - 60_000);
+    await gravarAceite(db, "ana", "2027-01-10");
+    expect((await lerAceite(db, "ana"))?.versao).toBe("2027-01-10");
+    await apagarAceite(db, "ana");
+    expect(await lerAceite(db, "ana")).toBeNull();
+  });
+
+  it("o aceite de um não é lido pelo outro", async () => {
+    await gravarAceite(banco("ana"), "ana", "2026-12-01");
+    await expect(lerAceite(banco("bia"), "ana")).rejects.toThrow();
   });
 });

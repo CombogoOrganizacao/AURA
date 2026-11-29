@@ -47,11 +47,15 @@ export default function ContaPage() {
     setBaixando(true);
     setFalhaBaixar(null);
     try {
-      const zip = await juntarMeusDados(persistencia, {
-        nome: usuario.nome,
-        email: usuario.email,
-        emailConfirmado: usuario.emailVerificado,
-      });
+      const zip = await juntarMeusDados(
+        persistencia,
+        {
+          nome: usuario.nome,
+          email: usuario.email,
+          emailConfirmado: usuario.emailVerificado,
+        },
+        usuario.uid,
+      );
       baixar(blobDoZip(zip), "meus-dados-aura.zip");
     } catch (erro) {
       console.error("Falha ao juntar os dados:", erro);

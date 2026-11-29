@@ -20,7 +20,8 @@ export type Sessao =
 export interface ContextoSessao {
   sessao: Sessao;
   entrar(email: string, senha: string, manterConectado: boolean): Promise<void>;
-  criar(nome: string, email: string, senha: string): Promise<void>;
+  // Devolve quem foi criado: o cadastro grava o aceite dos termos com o `uid`.
+  criar(nome: string, email: string, senha: string): Promise<Usuario>;
   sair(): Promise<void>;
   recuperarSenha(email: string): Promise<void>;
   reenviarConfirmacao(): Promise<void>;
@@ -68,7 +69,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       },
       async criar(nome, email, senha) {
         // `receber` de novo: o aviso do SDK chega antes de o nome ser gravado.
-        receber(await (await abrirConta()).criar(nome, email, senha));
+        const usuario = await (await abrirConta()).criar(nome, email, senha);
+        receber(usuario);
+        return usuario;
       },
       async sair() {
         await (await abrirConta()).sair();

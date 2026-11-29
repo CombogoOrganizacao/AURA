@@ -33,7 +33,12 @@ describe("gerarZipDosDados", () => {
       automatica: false,
     };
     const bytes = await gerarZipDosDados({
-      conta: { nome: "Marina", email: "marina@unicap.br", emailConfirmado: true },
+      conta: {
+        nome: "Marina",
+        email: "marina@unicap.br",
+        emailConfirmado: true,
+        aceite: { versao: "2026-12-01", aceitoEm: new Date("2026-12-01T10:00:00Z") },
+      },
       trabalhos: [
         {
           documento,
@@ -74,6 +79,7 @@ describe("gerarZipDosDados", () => {
       nome: "Marina",
       email: "marina@unicap.br",
       emailConfirmado: true,
+      aceite: { versao: "2026-12-01", aceitoEm: "2026-12-01T10:00:00.000Z" },
       geradoEm: "2026-11-28T12:00:00.000Z",
     });
     expect(JSON.parse(await texto(`trabalhos/${documento.id}/trabalho.json`))).toEqual(documento);

@@ -15,6 +15,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
@@ -303,5 +304,51 @@ describe("versões do histórico", () => {
     await assertFails(
       setDoc(doc(db, "users/ana/documents/d1/versions/v1/parts/0"), { bytes: bytes(11) }),
     );
+  });
+});
+
+// Aceite da política e dos termos (passo 9.9.4): grava-se no cadastro, antes
+// de o e-mail ser confirmado, e por isso não exige a verificação.
+describe("aceite dos termos (users/{uid}/conta/aceite)", () => {
+  const ACEITE = () => ({ versao: "2026-12-01", aceitoEm: serverTimestamp() });
+
+  it("o dono grava, lê, troca e apaga, mesmo sem e-mail verificado", async () => {
+    for (const verificado of [true, false]) {
+      const alvo = doc(banco("ana", verificado), "users/ana/conta/aceite");
+      await assertSucceeds(setDoc(alvo, ACEITE()));
+      await assertSucceeds(getDoc(alvo));
+      await assertSucceeds(setDoc(alvo, { ...ACEITE(), versao: "2027-01-10" }));
+      await assertSucceeds(deleteDoc(alvo));
+    }
+  });
+
+  it("outro usuário e quem não entrou não alcançam", async () => {
+    await assertFails(setDoc(doc(banco("bia"), "users/ana/conta/aceite"), ACEITE()));
+    await assertFails(setDoc(doc(banco(null), "users/ana/conta/aceite"), ACEITE()));
+    await assertSucceeds(setDoc(doc(banco("ana"), "users/ana/conta/aceite"), ACEITE()));
+    await assertFails(getDoc(doc(banco("bia"), "users/ana/conta/aceite")));
+    await assertFails(deleteDoc(doc(banco("bia"), "users/ana/conta/aceite")));
+  });
+
+  it("a data é a do servidor: não se aceita com data escolhida", async () => {
+    await assertFails(
+      setDoc(doc(banco("ana"), "users/ana/conta/aceite"), {
+        versao: "2026-12-01",
+        aceitoEm: Timestamp.fromMillis(1_000),
+      }),
+    );
+  });
+
+  it("só os dois campos, e a versão na forma", async () => {
+    const alvo = doc(banco("ana"), "users/ana/conta/aceite");
+    await assertFails(setDoc(alvo, { ...ACEITE(), extra: 1 }));
+    await assertFails(setDoc(alvo, { versao: "2026-12-01" }));
+    await assertFails(setDoc(alvo, { ...ACEITE(), versao: "com espaço" }));
+    await assertFails(setDoc(alvo, { ...ACEITE(), versao: "x".repeat(65) }));
+    await assertFails(setDoc(alvo, { ...ACEITE(), versao: 1 }));
+  });
+
+  it("outros documentos em conta/ continuam negados", async () => {
+    await assertFails(setDoc(doc(banco("ana"), "users/ana/conta/outro"), ACEITE()));
   });
 });

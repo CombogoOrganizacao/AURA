@@ -58,6 +58,8 @@ async function cadastrar(page: Page, email: string, nome = "Marina Batista") {
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha", { exact: false }).first().fill(SENHA);
   await page.getByLabel("Repita a senha").fill(SENHA);
+  // O aceite dos termos de teste (passo 9.9.4), pelo teclado (ver `apoio.ts`).
+  await page.getByRole("checkbox", { name: /Li e aceito/ }).press("Space");
   await page.getByRole("button", { name: "Criar conta" }).click();
 }
 

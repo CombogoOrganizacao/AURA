@@ -2,9 +2,11 @@
 // Passo 9.5. "Nível de estudo" da referência da skill não entrou: a v1 só oferece
 // TCC (CLAUDE.md, "Escopo da v1").
 //
-// O aceite dos termos de uso e da política de privacidade saiu: os textos ainda
-// não existem, e não se pede aceite do que não se pode ler. Volta no 9.9, com o
-// texto da UNICAP, antes da abertura ao público.
+// O aceite dos termos de uso e da política de privacidade (passo 9.9.4) só
+// aparece quando há texto aprovado (`termosVigentes`, `src/lib/termos.ts`): não
+// se pede aceite do que não se pode ler. Com o texto, a caixa é obrigatória, e
+// o aceite se grava na nuvem logo depois de criar a conta. Se a gravação
+// falhar, a conta já existe, e `ExigeConta` pede o aceite de novo.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +24,9 @@ import {
   type DadosCadastro,
   type ErrosCadastro,
 } from "@/core/nuvem/conta";
+import { CaixaAceite } from "@/components/conta/CaixaAceite";
 import { useSessao } from "@/lib/sessao-provider";
+import { aceitarTermos, termosVigentes } from "@/lib/termos";
 
 export default function CadastrarPage() {
   const router = useRouter();
@@ -36,6 +40,8 @@ export default function CadastrarPage() {
   const [erros, setErros] = useState<ErrosCadastro>({});
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
+  const [aceitou, setAceitou] = useState(false);
+  const [erroAceite, setErroAceite] = useState<string | undefined>(undefined);
   const local = sessao.situacao === "local";
 
   // Só depois de terminar de criar: o SDK avisa que entrou antes de o nome e a
@@ -64,11 +70,18 @@ export default function CadastrarPage() {
     const achados = conferirCadastro(dados);
     setErros(achados);
     setFalha(null);
-    if (Object.keys(achados).length > 0) return;
+    const faltaAceite = termosVigentes !== null && !aceitou;
+    setErroAceite(faltaAceite ? "Para criar a conta, aceite os termos e a política." : undefined);
+    if (Object.keys(achados).length > 0 || faltaAceite) return;
 
     setEnviando(true);
     try {
-      await criar(dados.nome, dados.email, dados.senha);
+      const usuario = await criar(dados.nome, dados.email, dados.senha);
+      if (termosVigentes) {
+        await aceitarTermos(usuario.uid, termosVigentes.versao).catch(() => {
+          // A conta já existe: `ExigeConta` pede o aceite de novo.
+        });
+      }
     } catch (erro) {
       setFalha(mensagemDaConta(erro, "criar"));
     } finally {
@@ -117,6 +130,17 @@ export default function CadastrarPage() {
           autoComplete="new-password"
           {...campo("confirmacao")}
         />
+
+        {termosVigentes && (
+          <CaixaAceite
+            marcado={aceitou}
+            aoMudar={(marcado) => {
+              setAceitou(marcado);
+              if (marcado) setErroAceite(undefined);
+            }}
+            erro={erroAceite}
+          />
+        )}
 
         {falha && <Alert tone="danger">{falha}</Alert>}
         {sessao.situacao === "indisponivel" && (

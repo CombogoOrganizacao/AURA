@@ -162,9 +162,20 @@ test("sem e-mail confirmado, nada vai à nuvem; confirmado, o que estava sobe", 
   const email = novoEmail();
   await cadastrar(page, email);
   const uid = await uidDe(page);
+  // O cadastro já gravou o aceite dos termos (passo 9.9.4), e o SDK do
+  // Firestore deixa abertos os canais (`/Listen/`, e o de gravação esperando
+  // resposta), sem dado de trabalho. O que não pode haver é pedido que leve
+  // um trabalho: toda gravação ou leitura dele cita `users/{uid}/documents`.
   const pedidos: string[] = [];
   page.on("request", (pedido) => {
-    if (pedido.url().startsWith(SIMULADOR_BANCO)) pedidos.push(pedido.url());
+    const url = pedido.url();
+    if (!url.startsWith(SIMULADOR_BANCO)) return;
+    // Todo caminho do Firestore começa por `.../documents/`: o dos trabalhos é
+    // `users/{uid}/documents`.
+    const corpo = decodeURIComponent(`${url} ${pedido.postData() ?? ""}`);
+    if (corpo.includes(`users/${uid}/documents`)) {
+      pedidos.push(url);
+    }
   });
   const id = await novoTrabalho(page);
   await escrever(page, "Antes de confirmar.");
@@ -180,4 +191,7 @@ test("sem e-mail confirmado, nada vai à nuvem; confirmado, o que estava sobe", 
   await page.goto(`/documento/${id}`);
   await expect(nuvem(page)).toHaveAttribute("data-nuvem", "em-dia", { timeout: 20_000 });
   expect(await naNuvem(uid, id)).not.toBeNull();
+  // A prova de que o filtro acima enxerga uma subida: depois de confirmar, ela
+  // aparece nele.
+  expect(pedidos.length).toBeGreaterThan(0);
 });
