@@ -1,5 +1,7 @@
 "use client";
 
+import { memo } from "react";
+
 import { PanelHeading } from "@/components/app/PanelHeading";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -133,7 +135,11 @@ export function PainelConferencia({
   );
 }
 
-function CartaoAchado({
+// `memo`: os achados só mudam depois da pausa da conferência
+// (`useConferencia`), e o painel é desenhado de novo a cada tecla junto com a
+// página. Sem ele, cada tecla redesenhava todos os cartões (medido num
+// trabalho de 170 páginas, 29/11/2026).
+const CartaoAchado = memo(function CartaoAchado({
   achado,
   icone,
   onIrPara,
@@ -186,4 +192,4 @@ function CartaoAchado({
       <span className="sr-only"> {acao}.</span>
     </button>
   );
-}
+});

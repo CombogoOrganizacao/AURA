@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useEditorState, type Editor } from "@tiptap/react";
 
@@ -13,6 +13,12 @@ interface BarraEstatisticasProps {
 }
 
 const NUMERO = new Intl.NumberFormat("pt-BR");
+
+// A contagem do documento espera uma pausa na digitação. Contar o trabalho
+// inteiro a cada tecla custava ~20 ms por tecla num trabalho de 170 páginas
+// (medido em 29/11/2026), metade do atraso de digitar; o número na barra
+// pode chegar um instante depois, como no contador do Word.
+const PAUSA_PARA_CONTAR_MS = 300;
 
 function contar(quantidade: number, singular: string, plural: string): string {
   return `${NUMERO.format(quantidade)} ${quantidade === 1 ? singular : plural}`;
@@ -43,10 +49,18 @@ export function BarraEstatisticas({ editor, secoes }: BarraEstatisticasProps) {
     selector: ({ editor: atual }) => textoSelecionado(atual),
   });
 
+  const [secoesContadas, setSecoesContadas] = useState(secoes);
+  useEffect(() => {
+    if (secoes === secoesContadas) return;
+    const espera = setTimeout(() => setSecoesContadas(secoes), PAUSA_PARA_CONTAR_MS);
+    return () => clearTimeout(espera);
+  }, [secoes, secoesContadas]);
   const doDocumento = useMemo(
     () =>
-      calcularEstatisticas(paragrafosDoCorpo({ sections: [...secoes], apendices: [], anexos: [] })),
-    [secoes],
+      calcularEstatisticas(
+        paragrafosDoCorpo({ sections: [...secoesContadas], apendices: [], anexos: [] }),
+      ),
+    [secoesContadas],
   );
   const daSelecao = useMemo(
     () => (selecao === null ? null : calcularEstatisticas(selecao.split("\n"))),

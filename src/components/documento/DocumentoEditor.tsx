@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AppTopBar } from "@/components/app/AppTopBar";
 import { SeloDadosLocais } from "@/components/AvisoDadosLocais";
@@ -243,6 +243,21 @@ function Carregado({
     setDocumento((atual) => ({ ...atual, references: atualizador(atual.references) }));
   }
 
+  // O painel de seções só mostra número, nível e título: recebe um esqueleto
+  // das seções que só muda quando um deles muda, e não a cada tecla. Num
+  // trabalho de 170 páginas, desenhar o painel inteiro de novo a cada tecla
+  // era uma parte do atraso de digitar (medido em 29/11/2026).
+  const chaveDoEsqueleto = JSON.stringify(
+    documento.sections.map(({ id, ordem, nivel, titulo }) => [id, ordem, nivel, titulo]),
+  );
+  const esqueletoDasSecoes = useMemo(
+    () =>
+      (JSON.parse(chaveDoEsqueleto) as [string, number, Secao["nivel"], string][]).map(
+        ([id, ordem, nivel, titulo]): Secao => ({ id, ordem, nivel, titulo, content: [] }),
+      ),
+    [chaveDoEsqueleto],
+  );
+
   // `PainelSecoes` (irmão de `Editor`, sem acesso à instância do TipTap)
   // reordena através desta ref — passo 3.2.4. `useCallback` com deps vazias
   // dá pro `onReorderReady` de `Editor.tsx` uma identidade estável, então o
@@ -264,6 +279,7 @@ function Carregado({
   const criarSecao: CriarSecao = useCallback((subsecao) => {
     criarSecaoRef.current?.(subsecao);
   }, []);
+  const novaSecaoNoPainel = useCallback(() => criarSecao(false), [criarSecao]);
 
   // "Apagar seção" no menu do painel — mesmo padrão.
   const apagarSecaoRef = useRef<ApagarSecao | null>(null);
@@ -480,9 +496,9 @@ function Carregado({
               </div>
               <div data-regiao="secoes" className="flex min-h-[30dvh] flex-[1_1_0px] flex-col">
                 <PainelSecoes
-                  sections={documento.sections}
+                  sections={esqueletoDasSecoes}
                   onReorder={reordenarSecoes}
-                  onNovaSecao={() => criarSecao(false)}
+                  onNovaSecao={novaSecaoNoPainel}
                   onApagarSecao={apagarSecao}
                 />
               </div>

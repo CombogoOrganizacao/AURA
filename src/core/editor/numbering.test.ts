@@ -21,6 +21,20 @@ function criarSecao(id: string, nivel: 1 | 2 | 3, filhos: NoProseMirror[] = []) 
 }
 
 describe("numerarDocumentoProseMirror", () => {
+  // 29/11/2026: cada seção na tela pergunta o número a cada tecla; o mesmo
+  // documento não é percorrido de novo, e o documento seguinte (outra tecla),
+  // sim.
+  it("o mesmo documento devolve a mesma numeração, sem recalcular; o seguinte recalcula", () => {
+    const doc = schema.nodes.doc.create(null, [criarSecao("s1", 1), criarSecao("s2", 1)]);
+    const primeira = numerarDocumentoProseMirror(doc);
+    expect(numerarDocumentoProseMirror(doc)).toBe(primeira);
+
+    const seguinte = schema.nodes.doc.create(null, [criarSecao("s0", 1), ...doc.content.content]);
+    const recalculada = numerarDocumentoProseMirror(seguinte);
+    expect(recalculada).not.toBe(primeira);
+    expect(recalculada.get("s1")).toBe("2");
+  });
+
   it("numera seções de nível 1 na ordem em que aparecem no documento", () => {
     const doc = schema.nodes.doc.create(null, [criarSecao("s1", 1), criarSecao("s2", 1)]);
 

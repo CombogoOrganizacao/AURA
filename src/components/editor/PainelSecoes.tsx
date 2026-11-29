@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 
 import { PanelHeading } from "@/components/app/PanelHeading";
@@ -136,7 +136,9 @@ function MenuDaSecao({
 // verdade. Numeração progressiva (3.2.1/3.2.2), navegação por âncora (3.2.3),
 // reordenar arrastando (3.2.4, só desktop) e "Nova seção" no cabeçalho
 // (6.2.7; a subseção fica na barra do editor, junto do cursor).
-export function PainelSecoes({
+// `memo`: o painel recebe um esqueleto das seções que só muda com número,
+// nível ou título (`DocumentoEditor.tsx`), e não desenha de novo a cada tecla.
+export const PainelSecoes = memo(function PainelSecoes({
   sections,
   onReorder,
   onNovaSecao,
@@ -312,4 +314,4 @@ export function PainelSecoes({
       )}
     </div>
   );
-}
+});

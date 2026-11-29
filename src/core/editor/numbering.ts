@@ -16,13 +16,25 @@ import type { NivelSecao, Secao } from "../document/types";
 // vez por seção visível. `doc.descendants()` visita em pré-ordem, a mesma
 // convenção de achatamento que `toDocumento()` usa para subseção aninhada
 // (src/core/document/serialize.ts).
+//
+// **Guardado por documento** (29/11/2026): cada seção na tela pergunta o próprio
+// número a cada transação, e sem o cache cada uma percorria o documento
+// inteiro, até as letras. Num trabalho de 96 seções, isso dava ~15 ms por tecla
+// só aqui. O `doc` do ProseMirror é imutável: a mesma instância tem sempre a
+// mesma numeração. E só se desce por dentro de `secao`: seção não fica dentro
+// de parágrafo, tabela ou alínea.
+const cacheSecoes = new WeakMap<NoProseMirror, Map<string, string>>();
+
 export function numerarDocumentoProseMirror(doc: NoProseMirror): Map<string, string> {
+  const guardada = cacheSecoes.get(doc);
+  if (guardada) return guardada;
+
   const secoesMinimas: Secao[] = [];
   let ordem = 0;
 
   doc.descendants((no) => {
     if (no.type.name !== "secao") {
-      return;
+      return false;
     }
     const id = no.attrs.id as string | null;
     // Seção sem id não deveria existir no editor — `documento.ts` recusa a
@@ -40,7 +52,9 @@ export function numerarDocumentoProseMirror(doc: NoProseMirror): Map<string, str
     });
   });
 
-  return numerarSecoes(secoesMinimas);
+  const numeracao = numerarSecoes(secoesMinimas);
+  cacheSecoes.set(doc, numeracao);
+  return numeracao;
 }
 
 // Mesma ponte, para figura e tabela (passo 3.6.3): o node view precisa saber
@@ -80,15 +94,27 @@ export function posicoesDasNotas(doc: NoProseMirror): number[] {
   return posicoes;
 }
 
+// Guardado por documento e tipo, pelo mesmo motivo de `numerarDocumentoProseMirror()`:
+// cada figura e cada tabela na tela pergunta o próprio número a cada transação.
+const cacheNumeraveis = {
+  figura: new WeakMap<NoProseMirror, Map<string, number>>(),
+  tabela: new WeakMap<NoProseMirror, Map<string, number>>(),
+};
+
 export function numerarNumeraveisProseMirror(
   doc: NoProseMirror,
   tipo: "figura" | "tabela",
 ): Map<string, number> {
+  const guardada = cacheNumeraveis[tipo].get(doc);
+  if (guardada) return guardada;
+
   const ids: string[] = [];
 
   doc.descendants((no) => {
     if (no.type.name !== tipo) {
-      return;
+      // Figura e tabela são blocos de seção: não há o que procurar dentro de
+      // um bloco de texto (parágrafo, alínea) nem de um átomo.
+      return !no.isTextblock && !no.isAtom;
     }
     const id = no.attrs.id as string | null;
     // Figura/tabela sem id não deveria existir (quem cria passa por
@@ -103,5 +129,7 @@ export function numerarNumeraveisProseMirror(
     return false;
   });
 
-  return numerarPorOrdem(ids);
+  const numeracao = numerarPorOrdem(ids);
+  cacheNumeraveis[tipo].set(doc, numeracao);
+  return numeracao;
 }
