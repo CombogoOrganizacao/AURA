@@ -40,6 +40,17 @@ function secao(id: string, filhos: ReturnType<typeof figura>[]) {
 // por construção, não por teste: as duas entradas terminam em
 // `numerarPorOrdem()` (src/core/document/numbering.ts).
 describe("numerarNumeraveisProseMirror (passo 3.6.3)", () => {
+  // 29/11/2026: cada figura e tabela na tela pergunta o número a cada tecla;
+  // o mesmo documento não é percorrido de novo, e cada tipo tem o seu.
+  it("o mesmo documento devolve a mesma numeração, sem recalcular, por tipo", () => {
+    const doc = schema.nodes.doc.create(null, [secao("s1", [figura("f1"), tabela("t1")])]);
+    const figuras = numerarNumeraveisProseMirror(doc, "figura");
+    expect(numerarNumeraveisProseMirror(doc, "figura")).toBe(figuras);
+    const tabelas = numerarNumeraveisProseMirror(doc, "tabela");
+    expect(tabelas).not.toBe(figuras);
+    expect([...tabelas.keys()]).toEqual(["t1"]);
+  });
+
   it("numera na ordem de leitura, atravessando seções", () => {
     const doc = schema.nodes.doc.create(null, [
       secao("s1", [figura("f1"), figura("f2")]),

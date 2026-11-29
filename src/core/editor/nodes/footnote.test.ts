@@ -81,9 +81,9 @@ describe("schema", () => {
 
   it("cabe em parágrafo e citação longa, não em célula de tabela", () => {
     const n = schema.nodes.nota_rodape.create({ texto: "x" });
-    expect(schema.nodes.paragraph.validContent(schema.nodes.paragraph.create(null, n).content)).toBe(
-      true,
-    );
+    expect(
+      schema.nodes.paragraph.validContent(schema.nodes.paragraph.create(null, n).content),
+    ).toBe(true);
     expect(() => schema.nodes.citacao_longa.create(null, n).check()).not.toThrow();
     expect(() => schema.nodes.celula_tabela.create(null, n).check()).toThrow();
   });
@@ -147,6 +147,13 @@ describe("numeração derivada", () => {
       "Lei 8.069.",
       "Tradução nossa.",
     ]);
+  });
+
+  // Cada nota na tela pergunta a posição a cada transação: o mesmo documento
+  // não é percorrido de novo.
+  it("o mesmo documento devolve as mesmas posições, sem recalcular", () => {
+    const { doc } = estadoDe(COM_DUAS_NOTAS);
+    expect(posicoesDasNotas(doc)).toBe(posicoesDasNotas(doc));
   });
 
   it("uma nota inserida antes renumera as seguintes, sem nada gravado", () => {
