@@ -8,9 +8,10 @@ import type { TermosVigentes } from "./termos";
 // Origem: o rascunho de `docs/rascunho-politica-e-termos.md`, montado em
 // 01/12/2026 a partir do que o sistema faz de verdade, das fontes oficiais do
 // Firebase, do Google Cloud e da Vercel, e das decisões da mantenedora, que
-// autorizou pôr no código em 01/12/2026. Ficaram fora do texto as duas coisas
-// ainda sem resposta (quem responde pelos dados perante a LGPD, se a UNICAP ou
-// a Combogó; e o plano da Vercel): ele só afirma o que está confirmado.
+// autorizou pôr no código em 01/12/2026. A Combogó UNICAP como responsável
+// pelos dados foi confirmada pelo coordenador dela (Rennan) em 01/12/2026, depois
+// de levantada a dúvida de ela ser projeto de extensão da UNICAP. Ficou fora do
+// texto o tempo exato dos registros da Vercel, que depende do plano.
 //
 // Para mudar o texto:
 // 1. Editar aqui, seção por seção, em parágrafos (sem HTML).
@@ -26,7 +27,7 @@ export const TERMOS_VIGENTES: TermosVigentes | null = {
       {
         titulo: "Quem somos",
         paragrafos: [
-          "O AURA (Ambiente Unificado de Revisão Acadêmica) é desenvolvido pela Combogó UNICAP, projeto de extensão do curso de Jogos Digitais da Universidade Católica de Pernambuco.",
+          "O AURA (Ambiente Unificado de Revisão Acadêmica) é desenvolvido pela Combogó UNICAP, projeto de extensão do curso de Jogos Digitais da Universidade Católica de Pernambuco. A Combogó UNICAP é a responsável pelos seus dados no AURA.",
           "Para qualquer assunto sobre os seus dados, escreva para combogounicap@gmail.com.",
         ],
       },
