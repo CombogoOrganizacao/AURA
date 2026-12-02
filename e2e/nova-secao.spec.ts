@@ -88,7 +88,7 @@ test("cria até a seção quinária, rebaixa e promove", async ({ page }) => {
 
   // Rebaixa de volta pelo atalho: 1.1.1.1.2 de novo.
   await page.locator(".ProseMirror p", { hasText: "Texto da outra quinária." }).click();
-  await page.keyboard.press("Control+Alt+5");
+  await page.keyboard.press("Control+Shift+5");
   await expect(page.getByLabel("1.1.1.1.2 Título da seção", { exact: true })).toHaveValue(
     "Outra quinária",
   );

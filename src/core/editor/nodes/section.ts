@@ -105,17 +105,27 @@ export const Secao = Node.create<SecaoOptions>({
   // chama o mesmo `updateAttributes` no clique; o atalho existe
   // independente do toolbar estar montado.
   //
-  // No ABNT2 o AltGr chega como Ctrl+Alt, e AltGr+2/3/4/5 escrevem ², ³, £ e
-  // ¢. Não há conflito: no Windows, com Ctrl e Alt juntos, o
-  // `prosemirror-keymap` só casa pela tecla produzida ("²"), nunca pelo
-  // código da tecla ("2"); o caractere é escrito e o atalho não dispara.
+  // O atalho mostrado é Ctrl+Shift+1..5. No ABNT2 do Windows, Ctrl+Alt é o
+  // AltGr: Ctrl+Alt+1..5 escreve ¹, ², ³, £ e ¢, e o `prosemirror-keymap`, com
+  // Ctrl e Alt juntos no Windows, só casa pela tecla produzida ("£"), nunca
+  // pelo código da tecla ("4"). O atalho não disparava (conferido num teclado
+  // ABNT2 físico em 02/12/2026). Com Ctrl+Shift a tecla produzida é "$", e o
+  // keymap cai no código da tecla ("Shift-Ctrl-4"). `Mod-Alt` fica para o Mac
+  // (⌘⌥) e para os layouts sem AltGr.
   addKeyboardShortcuts() {
+    const nivel = (n: 1 | 2 | 3 | 4 | 5) => () =>
+      this.editor.commands.updateAttributes(this.name, { nivel: n });
     return {
-      "Mod-Alt-1": () => this.editor.commands.updateAttributes(this.name, { nivel: 1 }),
-      "Mod-Alt-2": () => this.editor.commands.updateAttributes(this.name, { nivel: 2 }),
-      "Mod-Alt-3": () => this.editor.commands.updateAttributes(this.name, { nivel: 3 }),
-      "Mod-Alt-4": () => this.editor.commands.updateAttributes(this.name, { nivel: 4 }),
-      "Mod-Alt-5": () => this.editor.commands.updateAttributes(this.name, { nivel: 5 }),
+      "Ctrl-Shift-1": nivel(1),
+      "Ctrl-Shift-2": nivel(2),
+      "Ctrl-Shift-3": nivel(3),
+      "Ctrl-Shift-4": nivel(4),
+      "Ctrl-Shift-5": nivel(5),
+      "Mod-Alt-1": nivel(1),
+      "Mod-Alt-2": nivel(2),
+      "Mod-Alt-3": nivel(3),
+      "Mod-Alt-4": nivel(4),
+      "Mod-Alt-5": nivel(5),
     };
   },
 });

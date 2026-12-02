@@ -241,7 +241,7 @@ interface ToolbarProps {
 // Ações de formatação da v1 (passo 2.5, estendida no 2B.12): negrito,
 // itálico, nível de título e desfazer/refazer funcionam de verdade — os
 // dois primeiros por clique aqui e por atalho direto na marca/nó (`Mod-b`/
-// `Mod-i` em src/core/editor/marks/, `Mod-Alt-1..3` em
+// `Mod-i` em src/core/editor/marks/, `Ctrl-Shift-1..5` em
 // src/core/editor/nodes/section.ts), o atalho de nível funciona mesmo sem
 // esta barra montada; desfazer/refazer usam o atalho de fábrica do
 // `@tiptap/extension-history` (`Mod-z`/`Mod-shift-z`), adicionado neste
@@ -572,7 +572,7 @@ export function Toolbar({
         {NIVEIS.map((item) => (
           <BotaoToolbar
             key={item.nivel}
-            label={`${item.label} (Ctrl+Alt+${item.nivel})`}
+            label={`${item.label} (Ctrl+Shift+${item.nivel})`}
             ativo={nivelAtual === item.nivel}
             onClick={() =>
               editor.chain().focus().updateAttributes("secao", { nivel: item.nivel }).run()
