@@ -27,9 +27,16 @@ export function versaoJaAceita(uid: string): string | null {
   return aceitas.get(uid) ?? null;
 }
 
+// Para a entrada: só a versão importa, e a que já se sabe vem sem a data.
 export async function lerAceiteDaConta(uid: string): Promise<Aceite | null> {
   const conhecida = aceitas.get(uid);
   if (conhecida) return { versao: conhecida, aceitoEm: null };
+  return lerAceiteNaNuvem(uid);
+}
+
+// Sempre da nuvem, com a data: "Baixar meus dados" precisa dela, e a entrada
+// já leu o aceite antes (o que deixava a data de fora do arquivo).
+export async function lerAceiteNaNuvem(uid: string): Promise<Aceite | null> {
   const [banco, { lerAceite }] = await Promise.all([obterFirestore(), modulo()]);
   const aceite = await lerAceite(banco, uid);
   if (aceite) aceitas.set(uid, aceite.versao);

@@ -72,7 +72,11 @@ test("baixar meus dados: o trabalho, a versão e a imagem, num .zip", async ({ p
   );
   const nomes = Object.keys(zip.files).filter((nome) => !nome.endsWith("/"));
   expect(nomes).toContain("LEIA-ME.txt");
-  expect(JSON.parse(await zip.file("conta.json")!.async("string")).email).toBe(email);
+  const conta = JSON.parse(await zip.file("conta.json")!.async("string"));
+  expect(conta.email).toBe(email);
+  // O aceite vai com a data (a entrada já o leu, e a data não pode se perder).
+  expect(conta.aceite.versao).toBe("teste-1");
+  expect(conta.aceite.aceitoEm).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   const trabalho = await zip.file(`trabalhos/${id}/trabalho.json`)!.async("string");
   expect(trabalho).toContain("Texto do trabalho.");
   const versoes = nomes.filter((nome) => nome.startsWith(`trabalhos/${id}/versoes/`));

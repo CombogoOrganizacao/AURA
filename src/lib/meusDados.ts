@@ -10,7 +10,7 @@ import type { AdaptadorPersistencia, ImagemArmazenada } from "@/core/persistence
 
 import { abrirConta } from "./conta";
 import { obterFirestore } from "./firebase";
-import { apagarAceiteDaConta, lerAceiteDaConta } from "./termos";
+import { apagarAceiteDaConta, lerAceiteNaNuvem } from "./termos";
 
 // "Baixar meus dados" e "Excluir minha conta" (passo 9.9).
 
@@ -23,7 +23,7 @@ export async function juntarMeusDados(
 ): Promise<Uint8Array> {
   // O aceite dos termos (passo 9.9.4) vem da nuvem, onde fica. Sem rede, o
   // arquivo sai sem ele, em vez de não sair.
-  const aceite = await lerAceiteDaConta(uid).catch(() => null);
+  const aceite = await lerAceiteNaNuvem(uid).catch(() => null);
   const trabalhos: TrabalhoParaBaixar[] = [];
   for (const resumo of await adaptador.listarDocumentos()) {
     const documento = await adaptador.carregarDocumento(resumo.id);
